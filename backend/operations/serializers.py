@@ -47,7 +47,7 @@ class StartMaintenanceSerializer(serializers.Serializer):
 
 
 class ExpenseSerializer(serializers.ModelSerializer):
-    building = serializers.PrimaryKeyRelatedField(queryset=Building.objects.all())
+    building = serializers.PrimaryKeyRelatedField(queryset=Building.objects.filter(is_active=True))
     building_code = serializers.CharField(source="building.code", read_only=True)
     recorded_by_name = serializers.CharField(source="recorded_by.get_full_name", read_only=True, default=None)
 
@@ -60,7 +60,7 @@ class ExpenseSerializer(serializers.ModelSerializer):
 
 
 class ReviewRequestSerializer(serializers.ModelSerializer):
-    building = serializers.PrimaryKeyRelatedField(queryset=Building.objects.all())
+    building = serializers.PrimaryKeyRelatedField(queryset=Building.objects.filter(is_active=True))
     building_code = serializers.CharField(source="building.code", read_only=True)
     submitted_by_name = serializers.CharField(source="submitted_by.get_full_name", read_only=True)
     reviewed_by_name = serializers.CharField(source="reviewed_by.get_full_name", read_only=True, default=None)

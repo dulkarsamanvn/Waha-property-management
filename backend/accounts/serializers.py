@@ -1,4 +1,6 @@
 from django.contrib.auth import authenticate
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
 
@@ -25,7 +27,7 @@ class UserSerializer(serializers.ModelSerializer):
         return user.get_full_name() or user.username
 
     def get_buildings(self, user):
-        qs = Building.objects.all() if user.is_owner else user.buildings.all()
+        qs = Building.objects.filter(is_active=True) if user.is_owner else user.buildings.filter(is_active=True)
         return BuildingRefSerializer(qs.order_by("code"), many=True).data
 
 
@@ -51,11 +53,14 @@ class LoginSerializer(serializers.Serializer):
 
 class ManagerSerializer(serializers.ModelSerializer):
     name = serializers.SerializerMethodField()
-    buildings = BuildingRefSerializer(many=True, read_only=True)
+    buildings = serializers.SerializerMethodField()
 
     class Meta:
         model = User
-        fields = ["id", "email", "name", "buildings"]
+        fields = ["id", "email", "name", "first_name", "last_name", "is_active", "last_login", "buildings"]
+
+    def get_buildings(self, user):
+        return BuildingRefSerializer([b for b in user.buildings.all() if b.is_active], many=True).data
 
     def get_name(self, user):
         return user.get_full_name() or user.username
@@ -76,3 +81,68 @@ class AssignmentSerializer(serializers.ModelSerializer):
 
     def get_manager_name(self, b):
         return b.manager.get_full_name() if b.manager else None
+
+
+class CreateManagerSerializer(serializers.Serializer):
+    """Owner adds a building manager, optionally handing them buildings straight away."""
+
+    first_name = serializers.CharField(min_length=2, max_length=150)
+    last_name = serializers.CharField(min_length=1, max_length=150)
+    email = serializers.EmailField(max_length=254)
+    password = serializers.CharField(write_only=True, min_length=8, max_length=128, trim_whitespace=False)
+    buildings = serializers.PrimaryKeyRelatedField(queryset=Building.objects.filter(is_active=True), many=True, required=False)
+
+    def validate_email(self, value):
+        value = value.lower()
+        if User.objects.filter(email__iexact=value).exists() or User.objects.filter(username__iexact=value).exists():
+            raise serializers.ValidationError("A user with this email already exists.")
+        return value
+
+    def validate(self, attrs):
+        # Django's password rules (length, common passwords, too similar to the name or email, all numeric)
+        candidate = User(username=attrs["email"], email=attrs["email"],
+                         first_name=attrs["first_name"], last_name=attrs["last_name"])
+        try:
+            validate_password(attrs["password"], user=candidate)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"password": list(exc.messages)})
+        return attrs
+
+
+class UpdateManagerSerializer(serializers.Serializer):
+    """Owner edits a manager. A new password is optional (leave it out to keep the current one)."""
+
+    first_name = serializers.CharField(min_length=2, max_length=150, required=False)
+    last_name = serializers.CharField(min_length=1, max_length=150, required=False)
+    email = serializers.EmailField(max_length=254, required=False)
+    password = serializers.CharField(write_only=True, min_length=8, max_length=128, required=False,
+                                     allow_blank=True, trim_whitespace=False)
+
+    def validate_email(self, value):
+        value = value.lower()
+        manager = self.context["manager"]
+        taken = User.objects.filter(email__iexact=value).exclude(pk=manager.pk).exists() or \
+            User.objects.filter(username__iexact=value).exclude(pk=manager.pk).exists()
+        if taken:
+            raise serializers.ValidationError("A user with this email already exists.")
+        return value
+
+    def validate(self, attrs):
+        if attrs.get("password"):
+            m = self.context["manager"]
+            candidate = User(username=attrs.get("email", m.email), email=attrs.get("email", m.email),
+                             first_name=attrs.get("first_name", m.first_name), last_name=attrs.get("last_name", m.last_name))
+            try:
+                validate_password(attrs["password"], user=candidate)
+            except DjangoValidationError as exc:
+                raise serializers.ValidationError({"password": list(exc.messages)})
+        else:
+            attrs.pop("password", None)
+        return attrs
+
+
+class DeactivateManagerSerializer(serializers.Serializer):
+    """Where the manager's buildings go: another active manager, or null to leave them unassigned (owner only)."""
+
+    reassign_to = serializers.PrimaryKeyRelatedField(
+        queryset=User.objects.filter(role=User.Role.MANAGER, is_active=True), required=False, allow_null=True)

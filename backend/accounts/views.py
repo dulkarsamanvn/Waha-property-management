@@ -5,13 +5,15 @@ from django.middleware.csrf import rotate_token
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework import mixins, viewsets
-from rest_framework.exceptions import AuthenticationFailed
+from rest_framework.decorators import action
+from rest_framework.exceptions import AuthenticationFailed, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
+from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from audit.services import log_action
@@ -20,7 +22,15 @@ from properties.models import Building
 
 from .cookies import clear_auth_cookies, set_auth_cookies
 from .models import User
-from .serializers import AssignmentSerializer, LoginSerializer, ManagerSerializer, UserSerializer
+from .serializers import (
+    AssignmentSerializer,
+    CreateManagerSerializer,
+    DeactivateManagerSerializer,
+    LoginSerializer,
+    ManagerSerializer,
+    UpdateManagerSerializer,
+    UserSerializer,
+)
 
 
 class PublicAuthView(APIView):
@@ -116,15 +126,108 @@ class MeView(APIView):
         return Response(UserSerializer(request.user).data)
 
 
-class ManagerViewSet(viewsets.ReadOnlyModelViewSet):
-    """GET /api/managers/  owner only: managers and their buildings."""
+class ManagerViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
+    """
+    Owner only.
+    GET   /api/managers/?status=inactive   active managers (default) or deactivated ones
+    POST  /api/managers/                   {first_name, last_name, email, password, buildings?: [ids]}
+    PATCH /api/managers/{id}/              {first_name?, last_name?, email?, password?}
+    POST  /api/managers/{id}/deactivate/   {reassign_to: id | null}; signs the manager out everywhere
+    POST  /api/managers/{id}/activate/
+    """
 
     permission_classes = [IsOwner]
     serializer_class = ManagerSerializer
     pagination_class = None
-    queryset = User.objects.filter(role=User.Role.MANAGER, is_active=True).prefetch_related("buildings").order_by(
-        "first_name"
-    )
+
+    def get_queryset(self):
+        qs = User.objects.filter(role=User.Role.MANAGER).prefetch_related("buildings").order_by("first_name")
+        if self.action == "list":
+            qs = qs.filter(is_active=self.request.query_params.get("status") != "inactive")
+        return qs
+
+    @transaction.atomic
+    def create(self, request, *args, **kwargs):
+        s = CreateManagerSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        manager = User.objects.create_user(
+            username=d["email"], email=d["email"], password=d["password"],
+            first_name=d["first_name"], last_name=d["last_name"], role=User.Role.MANAGER,
+        )
+        log_action(request.user, "MANAGER_CREATED", "User", manager.pk, manager=manager.get_full_name(), email=manager.email)
+        for building in d.get("buildings", []):
+            _reassign(request.user, building, manager)
+        return Response(ManagerSerializer(self.get_queryset().get(pk=manager.pk)).data, status=201)
+
+    @transaction.atomic
+    def partial_update(self, request, *args, **kwargs):
+        manager = self.get_object()
+        s = UpdateManagerSerializer(data=request.data, context={"manager": manager})
+        s.is_valid(raise_exception=True)
+        d = dict(s.validated_data)
+        password = d.pop("password", None)
+        if "email" in d:
+            d["username"] = d["email"]  # the email is the sign-in name
+        changed = sorted(k for k, v in d.items() if getattr(manager, k) != v and k != "username")
+        for k, v in d.items():
+            setattr(manager, k, v)
+        if password:
+            manager.set_password(password)
+            changed.append("password")
+            _end_sessions(manager)  # a reset password signs out existing sessions
+        manager.save()
+        if changed:
+            log_action(request.user, "MANAGER_UPDATED", "User", manager.pk, manager=manager.get_full_name(), changed=changed)
+        return Response(ManagerSerializer(self.get_queryset().get(pk=manager.pk)).data)
+
+    @action(detail=True, methods=["post"])
+    @transaction.atomic
+    def deactivate(self, request, pk=None):
+        manager = self.get_object()
+        if not manager.is_active:
+            raise ValidationError({"detail": "This manager is already deactivated."})
+        s = DeactivateManagerSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        successor = s.validated_data.get("reassign_to")
+        if successor and successor.pk == manager.pk:
+            raise ValidationError({"reassign_to": "Choose a different manager."})
+        buildings = list(Building.objects.filter(manager=manager))
+        for building in buildings:
+            _reassign(request.user, building, successor)
+        manager.is_active = False
+        manager.save(update_fields=["is_active"])
+        _end_sessions(manager)
+        log_action(request.user, "MANAGER_DEACTIVATED", "User", manager.pk, manager=manager.get_full_name(),
+                   buildings=[b.code for b in buildings], to_manager=successor.get_full_name() if successor else None)
+        return Response(ManagerSerializer(self.get_queryset().get(pk=manager.pk)).data)
+
+    @action(detail=True, methods=["post"])
+    @transaction.atomic
+    def activate(self, request, pk=None):
+        manager = self.get_object()
+        if manager.is_active:
+            raise ValidationError({"detail": "This manager is already active."})
+        manager.is_active = True
+        manager.save(update_fields=["is_active"])
+        log_action(request.user, "MANAGER_ACTIVATED", "User", manager.pk, manager=manager.get_full_name())
+        return Response(ManagerSerializer(self.get_queryset().get(pk=manager.pk)).data)
+
+
+def _reassign(user, building, manager):
+    old = building.manager
+    building.manager = manager
+    building.save(update_fields=["manager"])
+    log_action(user, "BUILDING_REASSIGNED", "Building", building.pk, building=building, code=building.code,
+               from_manager=old.get_full_name() if old else None,
+               to_manager=manager.get_full_name() if manager else None)
+
+
+def _end_sessions(user):
+    """Blacklist every refresh token, so no session can be renewed. Requests with a still-valid access token
+    are refused too, because authentication rejects inactive users; a password reset relies on the blacklist."""
+    for token in OutstandingToken.objects.filter(user=user):
+        BlacklistedToken.objects.get_or_create(token=token)
 
 
 class AssignmentViewSet(mixins.ListModelMixin, mixins.UpdateModelMixin, viewsets.GenericViewSet):
@@ -136,7 +239,7 @@ class AssignmentViewSet(mixins.ListModelMixin, mixins.UpdateModelMixin, viewsets
     permission_classes = [IsOwner]
     serializer_class = AssignmentSerializer
     pagination_class = None
-    queryset = Building.objects.select_related("manager").order_by("code")
+    queryset = Building.objects.filter(is_active=True).select_related("manager").order_by("code")
     http_method_names = ["get", "patch", "head", "options"]
 
     @transaction.atomic

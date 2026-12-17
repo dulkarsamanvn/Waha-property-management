@@ -1,7 +1,12 @@
-import { Building2, ChevronRight, User } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Building2, ChevronRight, Plus, User } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+
+import { useAuth } from '@/auth/AuthProvider'
+import { AddBuildingDialog } from '@/components/adminDialogs'
 
 import { ErrorState, HealthBadge, LoadingBlock, PageHeader } from '@/components/common'
+import { Button } from '@/components/ui/button'
 import { money, number, pct } from '@/lib/format'
 import { useGet } from '@/lib/queries'
 import type { BuildingStats } from '@/lib/types'
@@ -26,11 +31,16 @@ function OccupancyBar({ b }: { b: BuildingStats }) {
 }
 
 export function BuildingsPage() {
+  const { isOwner } = useAuth()
+  const navigate = useNavigate()
+  const [adding, setAdding] = useState(false)
   const { data, isLoading, error, refetch } = useGet<BuildingStats[]>('/buildings/')
   if (error) return <ErrorState error={error} onRetry={refetch} />
   return (
     <>
-      <PageHeader title="Buildings" description="Live figures for each building you manage. Open one to see its rooms." />
+      <PageHeader title="Buildings" description="Live figures for each building you manage. Open one to see its rooms."
+        actions={isOwner && <Button onClick={() => setAdding(true)}><Plus /> Add building</Button>} />
+      {isOwner && <AddBuildingDialog open={adding} onOpenChange={setAdding} onCreated={(id) => navigate(`/buildings/${id}`)} />}
       {isLoading || !data ? <LoadingBlock rows={8} /> : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {data.map((b) => (

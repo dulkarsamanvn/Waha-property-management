@@ -247,6 +247,9 @@ export function DashboardPage() {
 export function describe(details: Record<string, unknown>) {
   const parts: string[] = []
   if (details.tenant) parts.push(String(details.tenant))
+  if (details.manager) parts.push(String(details.manager))
+  if (details.name && details.code) parts.push(`${details.code} ${details.name}`)
+  if (details.rooms) parts.push(`${details.rooms} rooms`)
   if (details.room) parts.push(`room ${details.room}`)
   if (details.amount) parts.push(money(Number(details.amount)))
   if (details.actual_cost) parts.push(money(Number(details.actual_cost)))

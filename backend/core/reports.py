@@ -32,7 +32,7 @@ TREND_MONTHS = 6
 
 
 def scoped_buildings(user):
-    return scope_queryset(Building.objects.order_by("code"), user, "id")
+    return scope_queryset(Building.objects.filter(is_active=True).order_by("code"), user, "id")
 
 
 # ----------------------------------------------------------------------- trend

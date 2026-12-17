@@ -1,32 +1,84 @@
 import django_filters
 from django.db.models import Count, Exists, OuterRef, Q, Subquery
-from rest_framework import viewsets
+from django.shortcuts import get_object_or_404
+from rest_framework import status, viewsets
+from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from core.dates import today
 from core.metrics import annotate_balance, building_stats
 from core.mixins import BuildingScopedMixin
+from core.permissions import IsOwner
 from core.pagination import StandardPagination
 from operations.models import MaintenanceRequest
 from tenancy.models import Agreement
 from tenancy.serializers import AgreementSerializer, PaymentSerializer, RentChargeSerializer, TenantSerializer
 
+from . import services
 from .models import Building, Room
-from .serializers import RoomListSerializer
+from .serializers import CreateBuildingSerializer, RoomListSerializer, UpdateBuildingSerializer
 
 
 class BuildingViewSet(BuildingScopedMixin, viewsets.ReadOnlyModelViewSet):
     """
-    GET /api/buildings/        buildings the user can access, with live stats (owner: all 9)
-    GET /api/buildings/{id}/   one building + per-floor room counts; 403 for another manager's building
+    GET  /api/buildings/        buildings the user can access, with live stats (owner: all)
+    GET  /api/buildings/{id}/   one building + per-floor room counts; 403 for another manager's building
+    POST /api/buildings/        owner only: new building + its rooms from a per-floor layout
+    PATCH /api/buildings/{id}/  owner only: {code?, name?, area?}
+    POST /api/buildings/{id}/deactivate/  owner only; refused while tenants or open maintenance remain
+    POST /api/buildings/{id}/activate/    owner only
+    GET  /api/buildings/?status=inactive  owner only: deactivated buildings
     """
 
     building_lookup = "id"
     pagination_class = None
     queryset = Building.objects.order_by("code")
 
+    def get_permissions(self):
+        if self.action in ("create", "partial_update", "update", "deactivate", "activate"):
+            return [IsOwner()]
+        return super().get_permissions()
+
     def list(self, request, *args, **kwargs):
-        return Response(building_stats(self.get_queryset(), today()))
+        if request.query_params.get("status") == "inactive":
+            if not request.user.is_owner:
+                raise PermissionDenied("Only the owner can see deactivated buildings.")
+            rows = Building.objects.filter(is_active=False).annotate(total_rooms=Count("rooms")).order_by("code")
+            return Response([{"id": b.id, "code": b.code, "name": b.name, "area": b.area, "floors": b.floors,
+                              "total_rooms": b.total_rooms} for b in rows])
+        return Response(building_stats(self.get_queryset().filter(is_active=True), today()))
+
+    def partial_update(self, request, *args, **kwargs):
+        building = self.get_object()  # 403 if deactivated
+        s = UpdateBuildingSerializer(data=request.data, context={"building": building})
+        s.is_valid(raise_exception=True)
+        services.update_building(user=request.user, building=building, **s.validated_data)
+        return Response(building_stats(Building.objects.filter(pk=building.pk), today())[0])
+
+    @action(detail=True, methods=["post"])
+    def deactivate(self, request, pk=None):
+        building = services.deactivate_building(user=request.user, building_id=self._building_pk(pk))
+        return Response({"id": building.id, "code": building.code, "is_active": False})
+
+    @action(detail=True, methods=["post"])
+    def activate(self, request, pk=None):
+        building = services.activate_building(user=request.user, building_id=self._building_pk(pk))
+        return Response(building_stats(Building.objects.filter(pk=building.pk), today())[0])
+
+    @staticmethod
+    def _building_pk(pk):
+        # deactivate/activate work on any building (the normal lookup refuses deactivated ones)
+        return get_object_or_404(Building, pk=pk).pk
+
+    def create(self, request, *args, **kwargs):
+        s = CreateBuildingSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        building = services.create_building(
+            user=request.user, code=d["code"], name=d["name"], area=d["area"], manager=d.get("manager"),
+            floors=d["floors"], layout=s.layout())
+        return Response(building_stats(Building.objects.filter(pk=building.pk), today())[0], status=status.HTTP_201_CREATED)
 
     def retrieve(self, request, *args, **kwargs):
         building = self.get_object()  # 403 if not allowed

@@ -14,6 +14,8 @@ class Building(models.Model):
         on_delete=models.SET_NULL,
         related_name="buildings",
     )
+    # deactivated buildings drop out of lists, the dashboard and current figures, and accept no writes
+    is_active = models.BooleanField(default=True, db_index=True)
 
     class Meta:
         ordering = ["code"]

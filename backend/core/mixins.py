@@ -24,7 +24,13 @@ class BuildingScopedMixin:
         return super().get_queryset()
 
     def get_queryset(self):
-        return scope_queryset(self.base_queryset(), self.request.user, self.building_lookup)
+        qs = scope_queryset(self.base_queryset(), self.request.user, self.building_lookup)
+        if getattr(self, "action", None) == "list":
+            # deactivated buildings drop out of every list; a detail lookup still reaches
+            # assert_building_access, which answers 403 "This building is deactivated."
+            active = "is_active" if self.building_lookup == "id" else f"{self.building_lookup}__is_active"
+            qs = qs.filter(**{active: True})
+        return qs
 
     def get_object(self):
         # Look the object up WITHOUT the scope, then check access explicitly → 403 instead of 404.
