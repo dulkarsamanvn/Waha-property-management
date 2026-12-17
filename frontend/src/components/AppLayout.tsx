@@ -1,8 +1,8 @@
 import {
-  Activity, BarChart3, KeyRound, Bell, Building2, ClipboardCheck, FileText, LayoutDashboard, LogOut, Menu, Receipt,
+  Activity, BarChart3, KeyRound, Sparkles, Bell, Building2, ClipboardCheck, FileText, LayoutDashboard, LogOut, Menu, Receipt,
   UserPlus, Users, Wallet, Wrench, Shuffle, ChevronRight,
 } from 'lucide-react'
-import { Suspense, useState, type ComponentType } from 'react'
+import { lazy, Suspense, useState, type ComponentType } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '@/auth/AuthProvider'
@@ -193,6 +193,27 @@ function UserMenu() {
   )
 }
 
+const AskWahaPanel = lazy(() => import('@/components/AskWahaPanel').then((m) => ({ default: m.AskWahaPanel })))
+
+/** Opens the AI assistant. The panel's code (and the markdown renderer) loads on first open. */
+function AskWahaButton() {
+  const [open, setOpen] = useState(false)
+  const [loaded, setLoaded] = useState(false)
+  return (
+    <>
+      <Button variant="outline" className="h-9 gap-1.5 rounded-full border-primary/30 px-3 text-primary hover:bg-primary/10 hover:text-primary"
+        onClick={() => { setLoaded(true); setOpen(true) }} aria-label="Ask Waha, the AI assistant">
+        <Sparkles /> <span className="hidden sm:inline">Ask Waha</span>
+      </Button>
+      {loaded && (
+        <Suspense fallback={null}>
+          <AskWahaPanel open={open} onOpenChange={setOpen} />
+        </Suspense>
+      )}
+    </>
+  )
+}
+
 function TopBar({ onMenu, menuLabel }: { onMenu: () => void; menuLabel: string }) {
   const { user } = useAuth()
   const current = useCurrentPage()
@@ -212,6 +233,7 @@ function TopBar({ onMenu, menuLabel }: { onMenu: () => void; menuLabel: string }
         </nav>
       ) : <Logo className="h-7" />}
       <div className="ml-auto flex items-center gap-1 sm:gap-2">
+        {user && <AskWahaButton />}
         <ThemeToggle />
         {user && <UserMenu />}
       </div>

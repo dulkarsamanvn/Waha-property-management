@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     "operations",
     "audit",
     "core",
+    "assistant",
 ]
 
 MIDDLEWARE = [
@@ -131,6 +132,14 @@ DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Waha Residences <no-reply@
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
 PASSWORD_RESET_TIMEOUT = 60 * 60
 
+# Ask Waha (AI assistant). Provider: "gemini" or "anthropic"; unset = Gemini when GEMINI_API_KEY is set.
+ASSISTANT_PROVIDER = os.getenv("ASSISTANT_PROVIDER", "").lower()
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY", "")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+# Anthropic: the SDK reads ANTHROPIC_API_KEY from the environment / .env
+ASSISTANT_MODEL = os.getenv("ASSISTANT_MODEL", "claude-opus-5-5")
+ASSISTANT_EFFORT = os.getenv("ASSISTANT_EFFORT", "medium")  # low | medium | high: depth of reasoning vs speed
+
 # CORS: the React app's origin(s)
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "http://localhost:5173")
 
@@ -150,7 +159,7 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": "core.pagination.StandardPagination",
     "PAGE_SIZE": 25,
-    "DEFAULT_THROTTLE_RATES": {"login": "10/min", "password": "5/min", "password_reset": "10/hour"},
+    "DEFAULT_THROTTLE_RATES": {"login": "10/min", "password": "5/min", "password_reset": "10/hour", "assistant": "20/min"},
     "COERCE_DECIMAL_TO_STRING": False,  # money as JSON numbers, not strings
     "DATE_FORMAT": "%Y-%m-%d",
 }

@@ -15,6 +15,7 @@ from accounts.views import (
     PasswordResetRequestView,
     RefreshView,
 )
+from assistant.views import AskView
 from core.views import ActivityViewSet, AlertsView, DashboardView, FinanceView
 from operations.views import ExpenseViewSet, MaintenanceViewSet, ReviewRequestViewSet
 from properties.views import BuildingViewSet, RoomViewSet
@@ -48,6 +49,7 @@ api_urlpatterns = [
     path("auth/refresh/", RefreshView.as_view(), name="refresh"),
     path("auth/logout/", LogoutView.as_view(), name="logout"),
     path("me/", MeView.as_view(), name="me"),
+    path("assistant/ask/", AskView.as_view(), name="assistant-ask"),
     path("me/password/", ChangePasswordView.as_view(), name="change-password"),
     # workflows + reports
     path("onboarding/", OnboardingView.as_view(), name="onboarding"),
