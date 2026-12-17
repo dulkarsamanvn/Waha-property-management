@@ -18,7 +18,6 @@ def env_list(name, default=""):
 SECRET_KEY = os.getenv("SECRET_KEY", "dev-insecure-change-me")
 DEBUG = os.getenv("DEBUG", "False").lower() in ("1", "true", "yes")
 ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "localhost,127.0.0.1")
-CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -29,6 +28,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # third party
     "rest_framework",
+    "rest_framework_simplejwt.token_blacklist",
     "django_filters",
     "corsheaders",
     # local apps
@@ -108,8 +108,9 @@ CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "http://localhost:5173")
 
 # Django REST Framework: nothing is public by accident
 REST_FRAMEWORK = {
+    # JWT read from an httpOnly cookie (see accounts/authentication.py)
     "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "accounts.authentication.CookieJWTAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": [
         "rest_framework.permissions.IsAuthenticated",
@@ -121,15 +122,33 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 100,
+    "DEFAULT_THROTTLE_RATES": {"login": "10/min"},
 }
 
-if DEBUG:
-    # Lets you log in via /admin and use the DRF browsable API while developing
-    REST_FRAMEWORK["DEFAULT_AUTHENTICATION_CLASSES"].append(
-        "rest_framework.authentication.SessionAuthentication"
-    )
-
+# JWT: both tokens live in httpOnly cookies set by the backend (JavaScript never sees them)
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(hours=8),
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "ROTATE_REFRESH_TOKENS": True,       # every refresh issues a new refresh token...
+    "BLACKLIST_AFTER_ROTATION": True,    # ...and the old one can never be used again
 }
+
+JWT_COOKIE_SECURE = not DEBUG  # HTTPS-only in production
+JWT_COOKIE_SAMESITE = "Lax"    # frontend and API share one origin (Vite proxy / Vercel rewrite)
+JWT_ACCESS_COOKIE = {
+    "key": "access_token",
+    "path": "/api/",                                   # sent with every API call
+    "max_age": int(SIMPLE_JWT["ACCESS_TOKEN_LIFETIME"].total_seconds()),
+}
+JWT_REFRESH_COOKIE = {
+    "key": "refresh_token",
+    "path": "/api/auth/",                              # only sent to login/refresh/logout
+    "max_age": int(SIMPLE_JWT["REFRESH_TOKEN_LIFETIME"].total_seconds()),
+}
+
+# CSRF: because the cookie is sent automatically, every write must carry the CSRF token.
+# The csrftoken cookie is readable by JS (by design) and echoed in the X-CSRFToken header.
+CSRF_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_HTTPONLY = False
+CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", "http://localhost:5173")

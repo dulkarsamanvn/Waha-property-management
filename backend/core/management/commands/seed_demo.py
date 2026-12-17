@@ -27,7 +27,7 @@ from django.db.models.functions import Coalesce
 from django.utils import timezone
 from faker import Faker
 
-from operations.models import Expense, MaintenanceRequest
+from operations.models import Expense, MaintenanceRequest, ReviewRequest
 from properties.models import Building, Room
 from tenancy.billing import add_months, charge_schedule
 from tenancy.models import Agreement, Payment, RentCharge, Tenant
@@ -109,6 +109,7 @@ class Command(BaseCommand):
                 self.populate_building(b)
             self.create_maintenance(buildings)
             self.create_expenses(buildings)
+            self.create_review_requests(buildings)
 
         self.print_summary(time.monotonic() - t0)
 
@@ -116,7 +117,7 @@ class Command(BaseCommand):
     def wipe(self):
         tables = [
             "audit_auditlog", "operations_expense", "operations_maintenancerequest",
-            "tenancy_payment", "tenancy_rentcharge", "tenancy_agreement", "tenancy_tenant",
+            "operations_reviewrequest", "tenancy_payment", "tenancy_rentcharge", "tenancy_agreement", "tenancy_tenant",
             "properties_room", "properties_building",
         ]
         with connection.cursor() as cur:
@@ -328,6 +329,45 @@ class Command(BaseCommand):
                 ))
         Expense.objects.bulk_create(expenses, batch_size=BATCH)
         self.stdout.write(f"  expenses: {len(expenses)} monthly running-cost rows")
+
+    # ---------------------------------------------------------- review requests
+    def create_review_requests(self, buildings):
+        """Items managers have submitted for the owner's review (some already answered)."""
+        by_code = {b.code: b for b in buildings}
+        items = [
+            ("WR-04", "ISSUE", "Rising arrears in WR-04",
+             "About a fifth of tenants are behind on rent. Requesting approval to start formal "
+             "notices for tenants more than 60 days overdue.", None, "PENDING", 1),
+            ("WR-07", "REPORT", "Occupancy plan for International City",
+             "Occupancy is near 62%. Proposing a 1-month free offer on 12-month studio leases "
+             "and listing on two more portals.", None, "PENDING", 2),
+            ("WR-02", "APPROVAL", "Lift modernisation - both passenger lifts",
+             "Both lifts failed inspection items. Contractor quote attached to the expense record.",
+             Decimal("185000"), "APPROVED", 9),
+            ("WR-05", "APPROVAL", "Replace rooftop chiller pump",
+             "Pump is 11 years old and failed twice this quarter.", Decimal("14500"), "PENDING", 3),
+            ("WR-09", "APPROVAL", "Repaint corridors floors 1-5",
+             "Corridors show heavy wear; quote from two vendors.", Decimal("22000"), "REJECTED", 15),
+            ("WR-01", "REPORT", "Monthly building report",
+             "Collections on track, 3 move-outs expected next month, no major incidents.",
+             None, "ACKNOWLEDGED", 6),
+        ]
+        rows = []
+        for code, kind, title, msg, amount, status, days_ago in items:
+            b = by_code[code]
+            r = ReviewRequest(building=b, kind=kind, title=title, message=msg, amount=amount,
+                              status=status, submitted_by=b.manager)
+            if status != "PENDING":
+                r.reviewed_by = User.objects.get(role="OWNER", email__endswith="@waha.demo")
+                r.reviewed_at = aware(self.today - timedelta(days=max(days_ago - 2, 0)), 15)
+                r.owner_comment = {"APPROVED": "Approved - proceed.", "REJECTED": "Defer to next quarter.",
+                                   "ACKNOWLEDGED": "Thanks, noted."}[status]
+            rows.append((r, days_ago))
+        ReviewRequest.objects.bulk_create([r for r, _ in rows])
+        for r, days_ago in rows:
+            r.created_at = aware(self.today - timedelta(days=days_ago), 11)
+        ReviewRequest.objects.bulk_update([r for r, _ in rows], ["created_at"])
+        self.stdout.write(f"  review requests: {len(rows)}")
 
     # ---------------------------------------------------------------- summary
     def print_summary(self, seconds):
