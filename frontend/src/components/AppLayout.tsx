@@ -49,30 +49,39 @@ const NAV: { section: string; items: NavItem[] }[] = [
   },
 ]
 
-function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
+const COLLAPSED_KEY = 'waha:sidebar-collapsed'
+
+function SidebarNav({ collapsed = false, onNavigate }: { collapsed?: boolean; onNavigate?: () => void }) {
   const { isOwner } = useAuth()
   return (
-    <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-4" aria-label="Main">
+    <nav className={cn('flex-1 overflow-y-auto overflow-x-hidden py-4', collapsed ? 'space-y-3 px-3' : 'space-y-6 px-4')} aria-label="Main">
       {NAV.map((group) => (
         <div key={group.section}>
-          <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/50">
-            {group.section}
-          </p>
-          <ul className="space-y-0.5">
+          {collapsed
+            ? <div className="mx-2 mb-3 border-t border-sidebar-border first:hidden" />
+            : (
+              <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/50">
+                {group.section}
+              </p>
+            )}
+          <ul className="space-y-1">
             {group.items.filter((i) => !i.ownerOnly || isOwner).map(({ to, label, icon: Icon }) => (
               <li key={to}>
                 <NavLink
                   to={to}
                   onClick={onNavigate}
+                  title={collapsed ? label : undefined}
+                  aria-label={collapsed ? label : undefined}
                   className={({ isActive }) => cn(
-                    'flex items-center gap-3 rounded-lg border-l-2 px-3 py-2 text-sm transition-colors',
+                    'flex items-center rounded-lg text-sm transition-colors',
+                    collapsed ? 'justify-center p-2.5' : 'gap-3 border-l-2 px-3 py-2.5',
                     isActive
-                      ? 'border-copper bg-sidebar-accent font-medium text-white'
+                      ? cn('bg-sidebar-accent font-medium text-white', collapsed ? 'ring-1 ring-copper' : 'border-copper')
                       : 'border-transparent text-sidebar-foreground/85 hover:bg-sidebar-accent/60 hover:text-white',
                   )}
                 >
-                  <Icon className="size-4 shrink-0" />
-                  {label}
+                  <Icon className="size-[18px] shrink-0" />
+                  {!collapsed && <span className="truncate">{label}</span>}
                 </NavLink>
               </li>
             ))}
@@ -83,86 +92,100 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   )
 }
 
-function Brand() {
+function Brand({ collapsed = false }: { collapsed?: boolean }) {
   return (
-    <div className="flex items-center gap-3 px-6 py-5">
-      <div className="grid size-9 place-items-center rounded-lg bg-copper font-bold text-white">W</div>
-      <div className="leading-tight">
-        <p className="font-semibold text-white">Waha Residences</p>
-        <p className="text-xs text-sidebar-foreground/60">Property ERP</p>
-      </div>
+    <div className={cn('flex h-16 shrink-0 items-center gap-3 border-b border-sidebar-border', collapsed ? 'justify-center px-0' : 'px-6')}>
+      <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-copper font-bold text-white">W</div>
+      {!collapsed && (
+        <div className="min-w-0 leading-tight">
+          <p className="truncate font-semibold text-white">Waha Residences</p>
+          <p className="text-xs text-sidebar-foreground/60">Property ERP</p>
+        </div>
+      )}
     </div>
   )
 }
 
-function UserBox() {
+function initials(name: string) {
+  return name.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()
+}
+
+function roleLine(user: NonNullable<ReturnType<typeof useAuth>['user']>) {
+  return user.role === 'OWNER' ? 'Owner · all buildings' : `Manager · ${user.buildings.map((b) => b.code).join(', ') || 'no buildings'}`
+}
+
+function TopBar({ onMenu, menuLabel }: { onMenu: () => void; menuLabel: string }) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
-  if (!user) return null
   return (
-    <div className="border-t border-sidebar-border px-4 py-4">
-      <div className="flex items-center gap-3">
-        <div className="grid size-9 place-items-center rounded-full bg-steel text-sm font-semibold text-white">
-          {user.name.split(' ').map((p) => p[0]).slice(0, 2).join('')}
+    <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-white/95 px-4 backdrop-blur sm:px-6">
+      <Button variant="outline" size="icon" className="border-navy/25 text-navy" aria-label={menuLabel} title={menuLabel} onClick={onMenu}>
+        <Menu />
+      </Button>
+      <span className="font-semibold text-navy lg:hidden">Waha Residences</span>
+      {user && (
+        <div className="ml-auto flex items-center gap-3">
+          <div className="hidden text-right leading-tight sm:block">
+            <p className="text-sm font-medium text-navy">{user.name}</p>
+            <p className="text-xs text-muted-foreground">{roleLine(user)}</p>
+          </div>
+          <div className="grid size-9 place-items-center rounded-full bg-steel text-sm font-semibold text-white" aria-hidden>
+            {initials(user.name)}
+          </div>
+          <Button variant="ghost" size="icon-sm" aria-label="Sign out" title="Sign out" className="text-muted-foreground"
+            onClick={async () => { await logout(); navigate('/login') }}>
+            <LogOut />
+          </Button>
         </div>
-        <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-sm font-medium text-white">{user.name}</p>
-          <p className="text-xs text-sidebar-foreground/60">
-            {user.role === 'OWNER' ? 'Owner · all buildings' : `Manager · ${user.buildings.map((b) => b.code).join(', ') || 'no buildings'}`}
-          </p>
-        </div>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          className="text-sidebar-foreground hover:bg-sidebar-accent hover:text-white"
-          aria-label="Sign out"
-          onClick={async () => { await logout(); navigate('/login') }}
-        >
-          <LogOut />
-        </Button>
-      </div>
-    </div>
+      )}
+    </header>
   )
 }
 
 export function AppLayout() {
-  const [open, setOpen] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === '1')
+  const isDesktop = () => window.matchMedia('(min-width: 1024px)').matches
+
+  const toggleCollapsed = () => setCollapsed((c) => {
+    localStorage.setItem(COLLAPSED_KEY, c ? '0' : '1')
+    return !c
+  })
+
   return (
     <div className="min-h-screen bg-background">
-      {/* desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-sidebar lg:flex">
-        <Brand />
-        <SidebarNav />
-        <UserBox />
+      {/* desktop sidebar: full (288px) or icon rail (76px) */}
+      <aside className={cn(
+        'fixed inset-y-0 left-0 z-30 hidden flex-col bg-sidebar transition-[width] duration-200 lg:flex',
+        collapsed ? 'w-[76px]' : 'w-72',
+      )}>
+        <Brand collapsed={collapsed} />
+        <SidebarNav collapsed={collapsed} />
       </aside>
 
-      {/* mobile top bar + drawer */}
-      <header className="sticky top-0 z-20 flex items-center gap-3 border-b bg-sidebar px-4 py-3 lg:hidden">
-        <Button variant="ghost" size="icon" className="text-white hover:bg-sidebar-accent" aria-label="Open menu"
-          onClick={() => setOpen(true)}>
-          <Menu />
-        </Button>
-        <span className="font-semibold text-white">Waha Residences</span>
-      </header>
-      <Sheet open={open} onOpenChange={setOpen}>
+      {/* mobile drawer */}
+      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <SheetContent side="left" className="w-72 gap-0 border-sidebar-border bg-sidebar p-0 text-sidebar-foreground"
           showCloseButton={false}>
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           <div className="flex h-full flex-col">
             <Brand />
-            <SidebarNav onNavigate={() => setOpen(false)} />
-            <UserBox />
+            <SidebarNav onNavigate={() => setMobileOpen(false)} />
           </div>
         </SheetContent>
       </Sheet>
 
-      <main className="lg:pl-64">
-        <div className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+      <div className={cn('transition-[padding] duration-200', collapsed ? 'lg:pl-[76px]' : 'lg:pl-72')}>
+        <TopBar
+          menuLabel={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          onMenu={() => (isDesktop() ? toggleCollapsed() : setMobileOpen(true))}
+        />
+        <main className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <Suspense fallback={<LoadingBlock rows={8} />}>
             <Outlet />
           </Suspense>
-        </div>
-      </main>
+        </main>
+      </div>
     </div>
   )
 }

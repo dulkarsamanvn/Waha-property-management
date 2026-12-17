@@ -262,7 +262,7 @@ export function OnboardingPage() {
           </Panel>
 
           {/* live summary */}
-          <Panel title="Summary" className="h-fit lg:sticky lg:top-6">
+          <Panel title="Summary" className="h-fit lg:sticky lg:top-22">
             <dl className="space-y-3 text-sm">
               <div>
                 <dt className="text-xs text-muted-foreground">Room</dt>
