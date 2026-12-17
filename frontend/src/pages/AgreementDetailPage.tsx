@@ -2,7 +2,7 @@ import { ArrowLeft, CalendarClock, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
-import { ErrorState, LoadingBlock, Panel, Pill, Stat, StatePill } from '@/components/common'
+import { RefreshButton, ErrorState, LoadingBlock, Panel, Pill, Stat, StatePill } from '@/components/common'
 import { CheckoutDialog, RecordPaymentDialog, ReminderButton, RenewDialog } from '@/components/dialogs'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -46,7 +46,7 @@ export function AgreementDetailPage() {
   return (
     <>
       <button type="button" onClick={() => navigate(-1)}
-        className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-navy">
+        className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4" /> Back
       </button>
 
@@ -55,14 +55,15 @@ export function AgreementDetailPage() {
           <div>
             <div className="flex items-center gap-2"><StatePill value={data.status} />
               {data.renewed_from && <Link to={`/agreements/${data.renewed_from}`}><Pill className="bg-muted hover:underline">Renewal of #{data.renewed_from}</Pill></Link>}</div>
-            <h1 className="mt-1 text-2xl font-semibold text-navy">{data.tenant_name}</h1>
+            <h1 className="mt-1 text-2xl font-semibold text-foreground">{data.tenant_name}</h1>
             <p className="text-sm text-muted-foreground">
-              <Link to={`/buildings/${data.building}?room=${data.room}`} className="text-steel hover:underline">{data.building_code} · Room {data.room_number}</Link>
+              <Link to={`/buildings/${data.building}?room=${data.room}`} className="text-primary hover:underline">{data.building_code} · Room {data.room_number}</Link>
               {' · '}{data.tenant_detail.phone} · {data.tenant_detail.email || 'no email'} ·{' '}
               <Link to={`/tenants/${data.tenant}`} className="hover:underline">tenant profile</Link>
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <RefreshButton />
             {data.balance > 0 && <ReminderButton agreementId={data.id} />}
             <Button onClick={() => setDialog('pay')}><Wallet /> Record payment</Button>
             {active && <Button variant="outline" onClick={() => setDialog('renew')}><CalendarClock /> Renew</Button>}
@@ -106,13 +107,13 @@ export function AgreementDetailPage() {
         </Panel>
 
         <Panel title={`Payments (${data.payments.length})`} bodyClassName="p-0"
-          action={<span className="text-xs font-medium text-navy">Total {money(paidTotal)}</span>}>
+          action={<span className="text-xs font-medium text-foreground">Total {money(paidTotal)}</span>}>
           {data.payments.length === 0 ? <p className="p-4 text-sm text-muted-foreground">No payments recorded yet.</p> : (
             <ul className="max-h-[520px] divide-y overflow-auto">
               {data.payments.map((p) => (
                 <li key={p.id} className="flex items-center justify-between px-4 py-2.5 text-sm">
                   <div>
-                    <p className="font-medium text-navy">{formatDate(p.paid_on)} · {titleCase(p.method)}</p>
+                    <p className="font-medium text-foreground">{formatDate(p.paid_on)} · {titleCase(p.method)}</p>
                     <p className="text-xs text-muted-foreground">{p.reference || 'No reference'} · by {p.recorded_by_name}</p>
                   </div>
                   <span className="font-semibold tabular-nums">{money(p.amount)}</span>

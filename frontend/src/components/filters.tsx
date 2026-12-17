@@ -38,7 +38,7 @@ export function SearchInput({ value, onChange, placeholder, className }: {
   return (
     <div className={cn('relative', className)}>
       <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-      <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} className="bg-white pl-8" aria-label={placeholder} />
+      <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder} className="bg-card pl-8" aria-label={placeholder} />
     </div>
   )
 }
@@ -49,11 +49,11 @@ export function Tabs({ value, onChange, tabs }: {
   tabs: { value: string; label: string; count?: number }[]
 }) {
   return (
-    <div className="inline-flex rounded-lg border bg-white p-1" role="tablist">
+    <div className="inline-flex rounded-lg border bg-card p-1" role="tablist">
       {tabs.map((t) => (
         <button key={t.value} role="tab" aria-selected={value === t.value} onClick={() => onChange(t.value)}
           className={cn('rounded-md px-3 py-1.5 text-sm font-medium transition',
-            value === t.value ? 'bg-navy text-white' : 'text-muted-foreground hover:text-navy')}>
+            value === t.value ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground')}>
           {t.label}{t.count !== undefined && <span className="ml-1.5 tabular-nums opacity-75">{t.count.toLocaleString()}</span>}
         </button>
       ))}

@@ -117,7 +117,7 @@ export function OnboardingPage() {
 
   return (
     <>
-      <PageHeader title="New tenant" description="Register a tenant, create the agreement and record the first payment in one step." />
+      <PageHeader refresh={false} title="New tenant" description="Register a tenant, create the agreement and record the first payment in one step." />
 
       {/* stepper */}
       <ol className="mb-6 grid grid-cols-4 gap-2">
@@ -125,9 +125,9 @@ export function OnboardingPage() {
           <li key={s.title}>
             <button type="button" onClick={() => i < step && setStep(i)} disabled={i > step}
               className={cn('flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition',
-                i === step ? 'border-steel bg-white shadow-xs' : i < step ? 'bg-available-bg/60 text-available' : 'bg-muted/50 text-muted-foreground')}>
+                i === step ? 'border-primary bg-card shadow-xs' : i < step ? 'bg-available-bg/60 text-available' : 'bg-muted/50 text-muted-foreground')}>
               <span className={cn('grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold',
-                i === step ? 'bg-steel text-white' : i < step ? 'bg-available text-white' : 'bg-mist text-navy')}>
+                i === step ? 'bg-steel text-white' : i < step ? 'bg-available text-white' : 'bg-muted text-muted-foreground')}>
                 {i < step ? <Check className="size-3.5" /> : i + 1}
               </span>
               <span className="hidden font-medium sm:inline">{s.title}</span>
@@ -150,7 +150,7 @@ export function OnboardingPage() {
                   <Field label="Find a room">
                     <div className="relative">
                       <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-                      <Input className="bg-white pl-8" placeholder="Room number, e.g. 0412" value={roomSearch} onChange={(ev) => setRoomSearch(ev.target.value)} />
+                      <Input className="bg-card pl-8" placeholder="Room number, e.g. 0412" value={roomSearch} onChange={(ev) => setRoomSearch(ev.target.value)} />
                     </div>
                   </Field>
                 </div>
@@ -160,12 +160,12 @@ export function OnboardingPage() {
                 <div className="grid max-h-[420px] grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2 overflow-y-auto pr-1">
                   {roomList.map((r) => (
                     <button type="button" key={r.id} onClick={() => form.setValue('room', String(r.id), { shouldValidate: true })}
-                      className={cn('rounded-lg border bg-white p-2.5 text-left text-sm transition hover:border-steel',
-                        roomId === String(r.id) && 'border-steel ring-2 ring-steel/40')}>
-                      <div className="flex items-center justify-between"><b className="text-navy">{r.number}</b>
+                      className={cn('rounded-lg border bg-card p-2.5 text-left text-sm transition hover:border-primary',
+                        roomId === String(r.id) && 'border-primary ring-2 ring-primary/40')}>
+                      <div className="flex items-center justify-between"><b className="text-foreground">{r.number}</b>
                         <span className={cn('size-2 rounded-full', r.status === 'RESERVED' ? 'bg-reserved' : 'bg-available')} /></div>
                       <div className="text-xs text-muted-foreground">{r.room_type} · Floor {r.floor}</div>
-                      <div className="text-xs font-medium text-navy">{money(r.monthly_rent)}/mo</div>
+                      <div className="text-xs font-medium text-foreground">{money(r.monthly_rent)}/mo</div>
                     </button>
                   ))}
                 </div>
@@ -266,20 +266,20 @@ export function OnboardingPage() {
             <dl className="space-y-3 text-sm">
               <div>
                 <dt className="text-xs text-muted-foreground">Room</dt>
-                <dd className="flex items-center gap-2 font-medium text-navy">
+                <dd className="flex items-center gap-2 font-medium text-foreground">
                   {room ? <>{room.building_code} · {room.number} <StatusBadge status={room.status} /></> : '—'}
                 </dd>
                 {room && <dd className="text-xs text-muted-foreground">{room.room_type} · Floor {room.floor}</dd>}
               </div>
-              <div><dt className="text-xs text-muted-foreground">Tenant</dt><dd className="font-medium text-navy">{v.tenant.full_name || '—'}</dd></div>
+              <div><dt className="text-xs text-muted-foreground">Tenant</dt><dd className="font-medium text-foreground">{v.tenant.full_name || '—'}</dd></div>
               <div>
                 <dt className="text-xs text-muted-foreground">Agreement</dt>
-                <dd className="text-navy">{formatDate(v.agreement.start_date)} – {formatDate(v.agreement.end_date)}</dd>
-                <dd className="text-navy">{v.agreement.rent_amount ? money(v.agreement.rent_amount) : '—'} <Pill className="ml-1 bg-muted">{titleCase(v.agreement.frequency)}</Pill></dd>
+                <dd className="text-foreground">{formatDate(v.agreement.start_date)} – {formatDate(v.agreement.end_date)}</dd>
+                <dd className="text-foreground">{v.agreement.rent_amount ? money(v.agreement.rent_amount) : '—'} <Pill className="ml-1 bg-muted">{titleCase(v.agreement.frequency)}</Pill></dd>
               </div>
-              <div><dt className="text-xs text-muted-foreground">Deposit</dt><dd className="text-navy">{money(v.agreement.deposit || 0)}</dd></div>
+              <div><dt className="text-xs text-muted-foreground">Deposit</dt><dd className="text-foreground">{money(v.agreement.deposit || 0)}</dd></div>
               <div><dt className="text-xs text-muted-foreground">First payment</dt>
-                <dd className="text-navy">{v.payment.record ? money(v.payment.amount || 0) : 'Not now'}</dd></div>
+                <dd className="text-foreground">{v.payment.record ? money(v.payment.amount || 0) : 'Not now'}</dd></div>
             </dl>
           </Panel>
         </div>

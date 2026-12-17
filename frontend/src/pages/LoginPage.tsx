@@ -75,16 +75,16 @@ export function LoginPage() {
           <div className="mb-8 lg:hidden">
             <div className="grid size-10 place-items-center rounded-lg bg-copper text-lg font-bold text-white">W</div>
           </div>
-          <h2 className="text-2xl font-semibold text-navy">Sign in</h2>
+          <h2 className="text-2xl font-semibold text-foreground">Sign in</h2>
           <p className="mt-1 text-sm text-muted-foreground">Use your Waha account to continue.</p>
 
           <form onSubmit={onSubmit} className="mt-8 space-y-4" noValidate>
             <Field label="Email" htmlFor="email" error={form.formState.errors.email?.message}>
-              <Input id="email" type="email" autoComplete="username" className="h-10 bg-white"
+              <Input id="email" type="email" autoComplete="username" className="h-10 bg-card"
                 aria-invalid={!!form.formState.errors.email} {...form.register('email')} />
             </Field>
             <Field label="Password" htmlFor="password" error={form.formState.errors.password?.message}>
-              <Input id="password" type="password" autoComplete="current-password" className="h-10 bg-white"
+              <Input id="password" type="password" autoComplete="current-password" className="h-10 bg-card"
                 aria-invalid={!!form.formState.errors.password} {...form.register('password')} />
             </Field>
             {serverError && (
@@ -106,9 +106,9 @@ export function LoginPage() {
                   key={a.email}
                   type="button"
                   onClick={() => { form.setValue('email', a.email); form.setValue('password', DEMO_PASSWORD) }}
-                  className="rounded-lg border px-3 py-2 text-left text-sm transition hover:border-steel hover:bg-secondary"
+                  className="rounded-lg border px-3 py-2 text-left text-sm transition hover:border-primary hover:bg-secondary"
                 >
-                  <span className="block font-medium text-navy">{a.label}</span>
+                  <span className="block font-medium text-foreground">{a.label}</span>
                   <span className="block text-xs text-muted-foreground">{a.note}</span>
                 </button>
               ))}

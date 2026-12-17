@@ -20,7 +20,9 @@ export function ReviewsPage() {
   const { isOwner } = useAuth()
   const { get, set, page } = useUrlParams()
   const status = get('status', 'PENDING')
-  const [creating, setCreating] = useState(false)
+  // ?new=1 opens the form (used by the dashboard's quick actions)
+  const creating = get('new') === '1'
+  const setCreating = (open: boolean) => set({ new: open ? '1' : null }, false)
   const [responding, setResponding] = useState<{ item: ReviewRequest; decision: string } | null>(null)
   const { data, error } = useGet<Paginated<ReviewRequest>>('/review-requests/', { status: status === 'ALL' ? '' : status, page })
 
@@ -48,9 +50,9 @@ export function ReviewsPage() {
                       <StatePill value={r.status} />
                       <Pill className="bg-muted">{titleCase(r.kind)}</Pill>
                       <Pill className="bg-secondary">{r.building_code}</Pill>
-                      {r.amount != null && <span className="text-sm font-semibold tabular-nums text-navy">{money(r.amount)}</span>}
+                      {r.amount != null && <span className="text-sm font-semibold tabular-nums text-foreground">{money(r.amount)}</span>}
                     </div>
-                    <p className="mt-1.5 font-semibold text-navy">{r.title}</p>
+                    <p className="mt-1.5 font-semibold text-foreground">{r.title}</p>
                     <p className="mt-0.5 text-sm text-muted-foreground">{r.message}</p>
                     <p className="mt-1 text-xs text-muted-foreground">Submitted by {r.submitted_by_name} · {formatDateTime(r.created_at)}</p>
                     {r.status !== 'PENDING' && (
@@ -94,12 +96,12 @@ function RespondDialog({ item, decision, onClose }: { item: ReviewRequest; decis
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="text-navy">{titleCase(decision)}: {item.title}</DialogTitle>
+          <DialogTitle className="text-foreground">{titleCase(decision)}: {item.title}</DialogTitle>
           <DialogDescription>{item.building_code} · {item.submitted_by_name}</DialogDescription>
         </DialogHeader>
         <Field label="Comment for the manager (optional)">
           <textarea rows={3} value={comment} onChange={(e) => setComment(e.target.value)}
-            className="w-full rounded-lg border border-input bg-white px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
+            className="w-full rounded-lg border border-input bg-card px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50" />
         </Field>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
@@ -137,7 +139,7 @@ function SubmitDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
         <form noValidate className="grid gap-4" onSubmit={form.handleSubmit((v) => write.mutateAsync({
           ...v, building: Number(v.building), amount: v.amount || null,
         }).catch((err) => applyServerErrors(form, err)))}>
-          <DialogHeader><DialogTitle className="text-navy">Submit for management review</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="text-foreground">Submit for management review</DialogTitle></DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Building" error={e.building?.message}>
               <NativeSelect className="w-full" {...form.register('building')}>
@@ -153,7 +155,7 @@ function SubmitDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
               <Input aria-invalid={!!e.title} placeholder="e.g. Replace rooftop chiller pump" {...form.register('title')} />
             </Field>
             <Field label="Details" error={e.message?.message} className="sm:col-span-2">
-              <textarea rows={4} className="w-full rounded-lg border border-input bg-white px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              <textarea rows={4} className="w-full rounded-lg border border-input bg-card px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                 {...form.register('message')} />
             </Field>
             {kind === 'APPROVAL' && (

@@ -48,7 +48,7 @@ export function ReportsPage() {
               {data.underperforming.map((u) => (
                 <li key={u.building_id} className="flex items-center justify-between gap-3 px-4 py-3">
                   <div>
-                    <Link to={`/buildings/${u.building_id}`} className="font-medium text-steel hover:underline">{u.building} {u.name}</Link>
+                    <Link to={`/buildings/${u.building_id}`} className="font-medium text-primary hover:underline">{u.building} {u.name}</Link>
                     <div className="mt-1 flex flex-wrap gap-1">{u.reasons.map((r) => <Pill key={r} className="bg-maintenance-bg text-maintenance border-maintenance/25">{r}</Pill>)}</div>
                   </div>
                   <span className="text-sm text-muted-foreground">Health {u.health_score}</span>
@@ -65,14 +65,14 @@ export function ReportsPage() {
             <TableBody>
               {data.overdue.top.map((o) => (
                 <TableRow key={o.agreement}>
-                  <TableCell className="pl-4"><Link to={`/agreements/${o.agreement}`} className="text-steel hover:underline">{o.tenant}</Link></TableCell>
+                  <TableCell className="pl-4"><Link to={`/agreements/${o.agreement}`} className="text-primary hover:underline">{o.tenant}</Link></TableCell>
                   <TableCell>{o.building} · {o.room}</TableCell>
                   <TableCell className="pr-4 text-right font-medium tabular-nums text-maintenance">{money(o.balance)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
-          <div className="px-4 py-2"><Link to="/payments?tab=overdue" className="text-xs font-medium text-steel hover:underline">All {data.overdue.count} overdue tenants →</Link></div>
+          <div className="px-4 py-2"><Link to="/payments?tab=overdue" className="text-xs font-medium text-primary hover:underline">All {data.overdue.count} overdue tenants →</Link></div>
         </Section>
 
         <Section id="expiring" title="Agreements ending soon"
@@ -84,7 +84,7 @@ export function ReportsPage() {
               <TableBody>
                 {data.expiring.soonest.map((x) => (
                   <TableRow key={x.agreement}>
-                    <TableCell className="pl-4"><Link to={`/agreements/${x.agreement}`} className="text-steel hover:underline">{x.tenant}</Link></TableCell>
+                    <TableCell className="pl-4"><Link to={`/agreements/${x.agreement}`} className="text-primary hover:underline">{x.tenant}</Link></TableCell>
                     <TableCell>{x.building} · {x.room}</TableCell>
                     <TableCell className="pr-4">{formatDate(x.end_date)} <span className={cn('ml-1 text-xs', x.days_left <= 14 ? 'text-maintenance' : 'text-muted-foreground')}>{x.days_left}d</span></TableCell>
                   </TableRow>
@@ -92,7 +92,7 @@ export function ReportsPage() {
               </TableBody>
             </Table>
           </div>
-          <div className="px-4 py-2"><Link to={`/agreements?expiring_within=${w30}`} className="text-xs font-medium text-steel hover:underline">Open in agreements →</Link></div>
+          <div className="px-4 py-2"><Link to={`/agreements?expiring_within=${w30}`} className="text-xs font-medium text-primary hover:underline">Open in agreements →</Link></div>
         </Section>
 
         <Section id="maintenance" title="Unresolved maintenance" summary={`${data.maintenance.open} open · ${data.maintenance.urgent_or_high} urgent/high · ${data.maintenance.stale} older than 7 days`}
@@ -100,12 +100,12 @@ export function ReportsPage() {
           <ul className="divide-y">
             {data.maintenance.items.map((m) => (
               <li key={m.id} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm">
-                <div><p className="font-medium text-navy">{m.description}</p><p className="text-xs text-muted-foreground">{m.building} · {m.room} · open {m.days_open} days</p></div>
+                <div><p className="font-medium text-foreground">{m.description}</p><p className="text-xs text-muted-foreground">{m.building} · {m.room} · open {m.days_open} days</p></div>
                 <div className="flex gap-1"><StatePill value={m.priority} /><StatePill value={m.status} /></div>
               </li>
             ))}
           </ul>
-          <div className="px-4 py-2"><Link to="/maintenance?open=true" className="text-xs font-medium text-steel hover:underline">Maintenance list →</Link></div>
+          <div className="px-4 py-2"><Link to="/maintenance?open=true" className="text-xs font-medium text-primary hover:underline">Maintenance list →</Link></div>
         </Section>
 
         <Section id="vacant" title="Vacant rooms" summary={`${data.vacant.total} ready to let`} csv={() => downloadCsv('vacant-by-building.csv', data.vacant.by_building)}>
@@ -114,7 +114,7 @@ export function ReportsPage() {
             <TableBody>
               {data.vacant.by_building.map((v) => (
                 <TableRow key={v.building_id}>
-                  <TableCell className="pl-4"><Link to={`/buildings/${v.building_id}?status=AVAILABLE`} className="text-steel hover:underline">{v.building}</Link></TableCell>
+                  <TableCell className="pl-4"><Link to={`/buildings/${v.building_id}?status=AVAILABLE`} className="text-primary hover:underline">{v.building}</Link></TableCell>
                   <TableCell className="text-right tabular-nums">{v.vacant}</TableCell>
                   <TableCell className={cn('pr-4 text-right tabular-nums', v.occupancy_rate < t.low_occupancy_pct && 'font-semibold text-maintenance')}>{pct(v.occupancy_rate)}</TableCell>
                 </TableRow>
@@ -128,7 +128,7 @@ export function ReportsPage() {
             <ul className="divide-y">
               {data.large_expenses.map((x) => (
                 <li key={x.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-                  <div><p className="font-medium text-navy">{x.description}</p><p className="text-xs text-muted-foreground">{x.building} · {titleCase(x.category)} · {formatDate(x.date)}</p></div>
+                  <div><p className="font-medium text-foreground">{x.description}</p><p className="text-xs text-muted-foreground">{x.building} · {titleCase(x.category)} · {formatDate(x.date)}</p></div>
                   <span className="font-semibold tabular-nums">{money(x.amount)}</span>
                 </li>
               ))}

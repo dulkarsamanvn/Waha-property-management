@@ -195,7 +195,7 @@ Thresholds are constants at the top of `core/reports.py`, so they are easy to ch
 
 ## Performance
 
-- Every list is paginated on the server (100 per page). The browser never loads all 5,800 rooms.
+- Every list is paginated on the server: 25 records per page for tables, 100 for the room grid. The browser never loads all 5,800 rooms.
 - All aggregates run in SQL: correlated subqueries with `Sum` and `Count`, and conditional counts. Detail queries use `select_related` to avoid N+1 queries. The dashboard needs about 17 queries in total.
 - Indexes match the filters the screens use.
 - The seed command bulk-inserts about 90,000 rows in about 10 seconds.

@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Loader2, Plus } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
@@ -30,7 +30,9 @@ export function ExpensesPage() {
   const month = get('month', isoDate().slice(0, 7))
   const building = get('building')
   const category = get('category')
-  const [adding, setAdding] = useState(false)
+  // ?new=1 opens the form (used by the dashboard's quick actions)
+  const adding = get('new') === '1'
+  const setAdding = (open: boolean) => set({ new: open ? '1' : null }, false)
 
   const list = useGet<Paginated<Expense>>('/expenses/', { month, building, category, page })
   const summary = useGet<Summary>('/expenses/summary/', { month, building })
@@ -41,7 +43,7 @@ export function ExpensesPage() {
       <PageHeader title="Expenses" description="Operating costs per building. Maintenance costs are added automatically when a request is completed."
         actions={<Button onClick={() => setAdding(true)}><Plus /> Add expense</Button>} />
       <FilterBar>
-        <Input type="month" value={month} onChange={(e) => set({ month: e.target.value })} className="bg-white sm:w-44" aria-label="Month" />
+        <Input type="month" value={month} onChange={(e) => set({ month: e.target.value })} className="bg-card sm:w-44" aria-label="Month" />
         <BuildingSelect value={building} onChange={(v) => set({ building: v })} className="sm:w-60" />
         <NativeSelect value={category} onChange={(e) => set({ category: e.target.value })} className="sm:w-44" aria-label="Category">
           <option value="">All categories</option>
@@ -54,12 +56,12 @@ export function ExpensesPage() {
           {!summary.data ? <LoadingBlock rows={4} /> : (
             <>
               <p className="text-xs text-muted-foreground">Total for the month</p>
-              <p className="mb-4 text-2xl font-semibold tabular-nums text-navy">{money(summary.data.total)}</p>
+              <p className="mb-4 text-2xl font-semibold tabular-nums text-foreground">{money(summary.data.total)}</p>
               <ul className="space-y-3">
                 {summary.data.by_category.map((c) => (
                   <li key={c.category}>
                     <button className="w-full text-left" onClick={() => set({ category: category === c.category ? '' : c.category })}>
-                      <div className="flex justify-between text-sm"><span className="text-navy">{titleCase(c.category)}</span>
+                      <div className="flex justify-between text-sm"><span className="text-foreground">{titleCase(c.category)}</span>
                         <span className="tabular-nums">{money(c.total)}</span></div>
                       <div className="mt-1 h-1.5 rounded-full bg-muted">
                         <div className="h-1.5 rounded-full bg-steel" style={{ width: `${(c.total / max) * 100}%` }} />
@@ -135,7 +137,7 @@ function AddExpenseDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
       <DialogContent className="sm:max-w-md">
         <form noValidate className="grid gap-4"
           onSubmit={form.handleSubmit((v) => write.mutateAsync({ ...v, building: Number(v.building) }).catch((err) => applyServerErrors(form, err)))}>
-          <DialogHeader><DialogTitle className="text-navy">Add expense</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="text-foreground">Add expense</DialogTitle></DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Building" error={e.building?.message} className="sm:col-span-2">
               <NativeSelect className="w-full" {...form.register('building')}>

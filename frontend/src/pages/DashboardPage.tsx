@@ -1,9 +1,12 @@
-import { AlertTriangle, ArrowRight, Building2, ClipboardCheck, DoorOpen, Percent, TrendingUp, Wallet, Wrench } from 'lucide-react'
+import {
+  AlertTriangle, ArrowRight, BarChart3, Bell, Building2, CalendarClock, ClipboardCheck, DoorOpen, Percent, Receipt, Shuffle,
+  TrendingUp, UserPlus, Wallet, Wrench,
+} from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { useAuth } from '@/auth/AuthProvider'
 import { BuildingBars, TrendChart } from '@/components/charts'
-import { ErrorState, HealthBadge, KpiCard, LoadingBlock, PageHeader, Panel, Pill } from '@/components/common'
+import { ActionTile, ErrorState, HealthBadge, KpiCard, LoadingBlock, PageHeader, Panel, Pill } from '@/components/common'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatDate, formatDateTime, money, number, pct, titleCase } from '@/lib/format'
 import { useGet } from '@/lib/queries'
@@ -34,36 +37,56 @@ export function DashboardPage() {
           : `Your buildings: ${data.buildings.map((b) => b.code).join(', ')} · as of ${formatDate(data.as_of)}`}
       />
 
-      {/* KPIs: every tile links to the records behind it */}
+      {/* KPIs: every card links to the records behind it */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        <KpiCard label="Occupancy" icon={<Percent className="size-4" />} value={pct(k.occupancy_rate)}
+        <KpiCard accent="steel" label="Occupancy" icon={<Percent />} value={pct(k.occupancy_rate)}
           sub={`${number(k.occupied_rooms)} of ${number(k.total_rooms)} rooms occupied`} to="/buildings"
           tone={k.occupancy_rate < 80 ? 'warn' : 'default'} />
-        <KpiCard label="Vacant rooms" icon={<DoorOpen className="size-4" />} value={number(k.vacant_rooms)}
+        <KpiCard accent="green" label="Vacant rooms" icon={<DoorOpen />} value={number(k.vacant_rooms)}
           sub={`${k.reserved_rooms} reserved · ${k.maintenance_rooms} in maintenance`} to="/reports#vacant" />
-        <KpiCard label="Expected monthly income" icon={<TrendingUp className="size-4" />} value={money(k.expected_monthly_income)}
+        <KpiCard accent="steel" label="Expected monthly income" icon={<TrendingUp />} value={money(k.expected_monthly_income)}
           sub="Active agreements, converted to monthly" to="/agreements?status=ACTIVE" />
-        <KpiCard label={`Collected · ${month}`} icon={<Wallet className="size-4" />} value={money(k.collected_this_month)}
+        <KpiCard accent="green" label={`Collected · ${month}`} icon={<Wallet />} value={money(k.collected_this_month)}
           sub={`${pct(k.due_this_month ? (k.collected_this_month / k.due_this_month) * 100 : 0, 0)} of ${money(k.due_this_month)} due this month`}
           to="/payments?tab=recent" />
-        <KpiCard label="Outstanding rent" icon={<AlertTriangle className="size-4" />} value={money(k.outstanding)}
+        <KpiCard accent="red" label="Outstanding rent" icon={<AlertTriangle />} value={money(k.outstanding)}
           sub={`Collection rate ${pct(k.collection_rate)} (last 90 days)`} to="/payments?tab=overdue"
-          tone={k.collection_rate < 90 ? 'bad' : 'warn'} />
-        <KpiCard label={`Expenses · ${month}`} value={money(k.expenses_this_month)} sub="Running costs + maintenance"
-          to="/expenses" />
-        <KpiCard label="Operating profit" value={money(k.operating_profit)} sub="Collected − expenses, this month"
-          to="/finance" tone={k.operating_profit >= 0 ? 'good' : 'bad'} />
-        <KpiCard label="Buildings" icon={<Building2 className="size-4" />} value={k.buildings}
+          tone={k.collection_rate < 90 ? 'bad' : 'default'} />
+        <KpiCard accent="copper" label={`Expenses · ${month}`} icon={<Receipt />} value={money(k.expenses_this_month)}
+          sub="Running costs + maintenance" to="/expenses" />
+        <KpiCard accent="green" label="Operating profit" icon={<BarChart3 />} value={money(k.operating_profit)}
+          sub="Collected − expenses, this month" to="/finance" tone={k.operating_profit >= 0 ? 'default' : 'bad'} />
+        <KpiCard accent="slate" label="Buildings" icon={<Building2 />} value={k.buildings}
           sub={`${number(k.total_rooms)} rooms`} to="/buildings" />
-        <KpiCard label="Open maintenance" icon={<Wrench className="size-4" />} value={k.open_maintenance}
+        <KpiCard accent="red" label="Open maintenance" icon={<Wrench />} value={k.open_maintenance}
           sub={`${data.alert_counts.open_maintenance} unresolved requests`} to="/maintenance?open=true" />
-        <KpiCard label="Agreements ending ≤ 30 days" value={data.alert_counts.expiring_30} sub="Plan renewals"
-          to="/agreements?expiring_within=30" tone={data.alert_counts.expiring_30 > 0 ? 'warn' : 'default'} />
+        <KpiCard accent="copper" label="Ending ≤ 30 days" icon={<CalendarClock />} value={data.alert_counts.expiring_30}
+          sub="Agreements to renew or re-let" to="/agreements?expiring_within=30" />
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-3">
+      <div className="mt-6 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+        <Panel title="Quick actions">
+          <div className="grid grid-cols-2 gap-3">
+            <ActionTile accent="green" to="/onboarding" label="New tenant" icon={<UserPlus />} />
+            <ActionTile accent="steel" to="/payments?tab=overdue" label="Record payment" icon={<Wallet />} />
+            <ActionTile accent="red" to="/maintenance?new=1" label="Maintenance request" icon={<Wrench />} />
+            <ActionTile accent="copper" to="/expenses?new=1" label="Add expense" icon={<Receipt />} />
+            {isOwner ? (
+              <>
+                <ActionTile accent="slate" to="/reviews" label="Review requests" icon={<ClipboardCheck />} />
+                <ActionTile accent="steel" to="/assignments" label="Managers & buildings" icon={<Shuffle />} />
+              </>
+            ) : (
+              <>
+                <ActionTile accent="slate" to="/reviews?new=1" label="Submit for review" icon={<ClipboardCheck />} />
+                <ActionTile accent="steel" to="/reports" label="Alerts & reports" icon={<Bell />} />
+              </>
+            )}
+          </div>
+        </Panel>
+
         {/* Alerts */}
-        <Panel title="Needs attention" className="xl:col-span-1" action={<Link to="/reports" className="text-xs font-medium text-steel hover:underline">All alerts</Link>}
+        <Panel title="Needs attention" className="xl:col-span-1" action={<Link to="/reports" className="text-xs font-medium text-primary hover:underline">All alerts</Link>}
           bodyClassName="p-0">
           {data.alerts.length === 0 ? (
             <p className="p-4 text-sm text-muted-foreground">Nothing needs attention right now.</p>
@@ -72,7 +95,7 @@ export function DashboardPage() {
               {data.alerts.map((a, i) => (
                 <li key={i}>
                   <Link to={a.link} className={cn('block border-l-4 px-4 py-3 transition hover:bg-muted/60', SEVERITY[a.severity])}>
-                    <p className="text-sm font-medium text-navy">{a.title}</p>
+                    <p className="text-sm font-medium text-foreground">{a.title}</p>
                     <p className="mt-0.5 text-xs text-muted-foreground">{a.detail}</p>
                   </Link>
                 </li>
@@ -82,7 +105,7 @@ export function DashboardPage() {
         </Panel>
 
         {/* Building comparison */}
-        <Panel title="Occupancy by building" className="xl:col-span-2"
+        <Panel title="Occupancy by building" className="md:col-span-2"
           action={<span className="text-xs text-muted-foreground">Click a bar to open the building</span>}>
           <BuildingBars data={data.buildings} metric="occupancy_rate" label="Occupancy" format={(v) => pct(v)}
             threshold={75} thresholdLabel="75% target" />
@@ -90,10 +113,10 @@ export function DashboardPage() {
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
-        <Panel title="Outstanding rent by building" action={<Link to="/payments?tab=overdue" className="text-xs font-medium text-steel hover:underline">Overdue tenants</Link>}>
+        <Panel title="Outstanding rent by building" action={<Link to="/payments?tab=overdue" className="text-xs font-medium text-primary hover:underline">Overdue tenants</Link>}>
           <BuildingBars data={data.buildings} metric="outstanding" label="Outstanding" format={(v) => money(v)} />
         </Panel>
-        <Panel title="Rent collected vs expenses (6 months)" action={<Link to="/finance" className="text-xs font-medium text-steel hover:underline">Finance</Link>}>
+        <Panel title="Rent collected vs expenses (6 months)" action={<Link to="/finance" className="text-xs font-medium text-primary hover:underline">Finance</Link>}>
           <TrendChart data={data.trend} />
         </Panel>
       </div>
@@ -118,7 +141,7 @@ export function DashboardPage() {
               {data.buildings.map((b) => (
                 <TableRow key={b.id}>
                   <TableCell className="pl-4">
-                    <Link to={`/buildings/${b.id}`} className="font-medium text-steel hover:underline">{b.code}</Link>
+                    <Link to={`/buildings/${b.id}`} className="font-medium text-primary hover:underline">{b.code}</Link>
                     <span className="ml-2 text-muted-foreground">{b.name}</span>
                   </TableCell>
                   <TableCell>{b.manager_name ?? '—'}</TableCell>
@@ -141,7 +164,7 @@ export function DashboardPage() {
       <div className="mt-6 grid gap-6 xl:grid-cols-3">
         {isOwner && (
           <Panel title="Manager performance" className="xl:col-span-2" bodyClassName="p-0"
-            action={<Link to="/assignments" className="text-xs font-medium text-steel hover:underline">Change assignments</Link>}>
+            action={<Link to="/assignments" className="text-xs font-medium text-primary hover:underline">Change assignments</Link>}>
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
@@ -175,7 +198,7 @@ export function DashboardPage() {
 
         <Panel title={isOwner ? 'Waiting for your review' : 'My review requests'}
           className={isOwner ? '' : 'xl:col-span-1'}
-          action={<Link to="/reviews" className="text-xs font-medium text-steel hover:underline">Open</Link>} bodyClassName="p-0">
+          action={<Link to="/reviews" className="text-xs font-medium text-primary hover:underline">Open</Link>} bodyClassName="p-0">
           {data.pending_reviews.length === 0 ? (
             <p className="p-4 text-sm text-muted-foreground">No pending requests.</p>
           ) : (
@@ -185,7 +208,7 @@ export function DashboardPage() {
                   <Link to="/reviews" className="group block">
                     <div className="flex items-center gap-2">
                       <ClipboardCheck className="size-4 text-copper" />
-                      <span className="text-sm font-medium text-navy group-hover:underline">{r.title}</span>
+                      <span className="text-sm font-medium text-foreground group-hover:underline">{r.title}</span>
                     </div>
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       {r.building} · {titleCase(r.kind)}{r.amount ? ` · ${money(r.amount)}` : ''} · {r.submitted_by}
@@ -198,7 +221,7 @@ export function DashboardPage() {
         </Panel>
 
         <Panel title="Recent activity" className={isOwner ? 'xl:col-span-3' : 'xl:col-span-2'}
-          action={<Link to="/activity" className="flex items-center gap-1 text-xs font-medium text-steel hover:underline">Full log <ArrowRight className="size-3" /></Link>}
+          action={<Link to="/activity" className="flex items-center gap-1 text-xs font-medium text-primary hover:underline">Full log <ArrowRight className="size-3" /></Link>}
           bodyClassName="p-0">
           {data.recent_activity.length === 0 ? (
             <p className="p-4 text-sm text-muted-foreground">No activity yet. Actions like payments and onboarding appear here.</p>
@@ -207,7 +230,7 @@ export function DashboardPage() {
               {data.recent_activity.map((a) => (
                 <li key={a.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
                   <span className="size-2 shrink-0 rounded-full bg-copper" aria-hidden />
-                  <span className="font-medium text-navy">{titleCase(a.action)}</span>
+                  <span className="font-medium text-foreground">{titleCase(a.action)}</span>
                   {a.building && <Pill className="bg-muted">{a.building}</Pill>}
                   <span className="truncate text-muted-foreground">{describe(a.details)}</span>
                   <span className="ml-auto shrink-0 text-xs text-muted-foreground">{a.user} · {formatDateTime(a.created_at)}</span>

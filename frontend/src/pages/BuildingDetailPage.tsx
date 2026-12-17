@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 
 import { useAuth } from '@/auth/AuthProvider'
-import {
+import { RefreshButton,
   ErrorState, HealthBadge, LinkButton, LoadingBlock, Pager, Panel, ROOM_STATUS_ORDER, Stat, roomStatusClass,
 } from '@/components/common'
 import { NewMaintenanceDialog } from '@/components/dialogs'
@@ -50,6 +50,7 @@ export function BuildingDetailPage() {
   const building = useGet<BuildingDetail>(`/buildings/${id}/`)
   const rooms = useGet<Paginated<Room>>(building.data ? '/rooms/' : null, {
     building: id, floor, status, search: params.get('search') ?? '', page,
+    page_size: 100, // room tiles: a whole floor (~35 rooms) fits on one page
   })
 
   if (building.error) return <ErrorState error={building.error} onRetry={building.refetch} />
@@ -64,7 +65,7 @@ export function BuildingDetailPage() {
   return (
     <>
       <div className="mb-4">
-        <Link to="/buildings" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-navy">
+        <Link to="/buildings" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-4" /> All buildings
         </Link>
       </div>
@@ -77,10 +78,11 @@ export function BuildingDetailPage() {
               <span className="text-sm font-semibold text-copper">{b.code}</span>
               <HealthBadge score={b.health_score} />
             </div>
-            <h1 className="text-2xl font-semibold text-navy">{b.name}</h1>
+            <h1 className="text-2xl font-semibold text-foreground">{b.name}</h1>
             <p className="text-sm text-muted-foreground">{b.area} · {b.floors} floors · Manager: {b.manager_name ?? 'Unassigned'}</p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <RefreshButton />
             <Button variant="outline" onClick={() => setMaintOpen(true)}><Wrench /> Maintenance request</Button>
             <LinkButton to={`/payments?tab=overdue&building=${b.id}`} variant="outline">Overdue tenants</LinkButton>
             <LinkButton to={`/onboarding?building=${b.id}`}>New tenant</LinkButton>
@@ -118,7 +120,7 @@ export function BuildingDetailPage() {
           <div className="relative md:w-72">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Room number or tenant name"
-              className="bg-white pl-8" aria-label="Search rooms" />
+              className="bg-card pl-8" aria-label="Search rooms" />
           </div>
         </div>
 
@@ -132,7 +134,7 @@ export function BuildingDetailPage() {
                   key={r.id}
                   onClick={() => update({ room: String(r.id), page: String(page) })}
                   className={cn('rounded-lg border px-2 py-2 text-left transition hover:-translate-y-px hover:shadow-sm focus-visible:outline-2 focus-visible:outline-ring',
-                    roomStatusClass(r.status), roomId === String(r.id) && 'ring-2 ring-navy')}
+                    roomStatusClass(r.status), roomId === String(r.id) && 'ring-2 ring-foreground')}
                   title={`${r.number} · ${STATUS_LABEL[r.status]}${r.tenant_name ? ` · ${r.tenant_name}` : ''}`}
                 >
                   <div className="text-sm font-semibold tabular-nums">{r.number}</div>
@@ -159,9 +161,9 @@ function FloorTab({ active, onClick, label, sub }: { active: boolean; onClick: (
   return (
     <button role="tab" aria-selected={active} onClick={onClick}
       className={cn('shrink-0 rounded-lg border px-3 py-1.5 text-left text-sm transition',
-        active ? 'border-navy bg-navy text-white' : 'bg-white text-navy hover:border-steel')}>
+        active ? 'border-foreground bg-foreground text-background' : 'bg-card text-foreground hover:border-primary')}>
       <div className="font-medium leading-tight">{label}</div>
-      <div className={cn('text-[11px] leading-tight', active ? 'text-mist' : 'text-muted-foreground')}>{sub}</div>
+      <div className={cn('text-[11px] leading-tight', active ? 'text-background/70' : 'text-muted-foreground')}>{sub}</div>
     </button>
   )
 }
@@ -176,7 +178,7 @@ function StatusChip({ active, onClick, label, count, status }: {
   return (
     <button onClick={onClick} aria-pressed={active}
       className={cn('inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition',
-        status ? roomStatusClass(status) : 'bg-white text-navy', active ? 'ring-2 ring-navy ring-offset-1' : 'opacity-90 hover:opacity-100')}>
+        status ? roomStatusClass(status) : 'bg-card text-foreground', active ? 'ring-2 ring-foreground ring-offset-1' : 'opacity-90 hover:opacity-100')}>
       {label} <span className="tabular-nums opacity-75">{count}</span>
     </button>
   )

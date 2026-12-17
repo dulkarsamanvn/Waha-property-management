@@ -37,7 +37,7 @@ export function TenantsPage() {
                 <TableBody>
                   {data.results.map((t) => (
                     <TableRow key={t.id}>
-                      <TableCell className="pl-4"><Link to={`/tenants/${t.id}`} className="font-medium text-steel hover:underline">{t.full_name}</Link></TableCell>
+                      <TableCell className="pl-4"><Link to={`/tenants/${t.id}`} className="font-medium text-primary hover:underline">{t.full_name}</Link></TableCell>
                       <TableCell>{t.phone}</TableCell>
                       <TableCell className="text-muted-foreground">{t.email || '—'}</TableCell>
                       <TableCell>{t.nationality || '—'}</TableCell>

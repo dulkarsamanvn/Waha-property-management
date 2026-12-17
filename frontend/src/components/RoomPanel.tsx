@@ -29,7 +29,7 @@ export function RoomPanel({ roomId, onClose }: { roomId: string | null; onClose:
             <>
               <SheetHeader className="border-b">
                 <div className="flex items-center gap-2"><StatusBadge status={data.status} /><Pill className="bg-muted">{data.room_type}</Pill></div>
-                <SheetTitle className="text-xl text-navy">Room {data.number}</SheetTitle>
+                <SheetTitle className="text-xl text-foreground">Room {data.number}</SheetTitle>
                 <SheetDescription>{data.building_code} {data.building_name} · Floor {data.floor} · {money(data.monthly_rent)} / month</SheetDescription>
               </SheetHeader>
 
@@ -38,7 +38,7 @@ export function RoomPanel({ roomId, onClose }: { roomId: string | null; onClose:
                   <>
                     <section>
                       <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tenant</h3>
-                      <p className="font-semibold text-navy">{data.tenant.full_name}</p>
+                      <p className="font-semibold text-foreground">{data.tenant.full_name}</p>
                       <p className="flex items-center gap-1.5 text-sm text-muted-foreground"><Phone className="size-3.5" /> {data.tenant.phone}</p>
                       <p className="text-sm text-muted-foreground">{data.tenant.email} · {data.tenant.nationality}</p>
                     </section>
@@ -102,7 +102,7 @@ export function RoomPanel({ roomId, onClose }: { roomId: string | null; onClose:
                       {data.maintenance.map((m) => (
                         <li key={m.id} className="px-3 py-2">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-medium text-navy">{m.description}</span>
+                            <span className="font-medium text-foreground">{m.description}</span>
                             <StatePill value={m.status} />
                           </div>
                           <p className="text-xs text-muted-foreground">

@@ -1,4 +1,5 @@
-import { AlertTriangle, ChevronLeft, ChevronRight, Inbox, Lock } from 'lucide-react'
+import { useIsFetching, useQueryClient } from '@tanstack/react-query'
+import { AlertTriangle, ChevronLeft, ChevronRight, Inbox, Lock, RefreshCw } from 'lucide-react'
 import type { ReactNode, SelectHTMLAttributes } from 'react'
 import { forwardRef } from 'react'
 import { Link } from 'react-router-dom'
@@ -24,18 +25,37 @@ export function LinkButton({ to, variant = 'default', size = 'default', classNam
 }
 
 // ------------------------------------------------------------------ page header
-export function PageHeader({ title, description, actions }: {
+/** Reloads every query on the current page; spins while anything is loading. */
+export function RefreshButton({ className }: { className?: string }) {
+  const qc = useQueryClient()
+  const fetching = useIsFetching() > 0
+  return (
+    <Button variant="outline" className={className} disabled={fetching} title="Reload the data on this page"
+      onClick={() => qc.refetchQueries({ type: 'active' })}>
+      <RefreshCw className={cn(fetching && 'animate-spin')} /> Refresh
+    </Button>
+  )
+}
+
+export function PageHeader({ title, description, actions, refresh = true }: {
   title: string
   description?: ReactNode
   actions?: ReactNode
+  /** show the Refresh button (off for pages that are only a form) */
+  refresh?: boolean
 }) {
   return (
     <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-navy">{title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{title}</h1>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {(actions || refresh) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {refresh && <RefreshButton />}
+          {actions}
+        </div>
+      )}
     </div>
   )
 }
@@ -52,7 +72,7 @@ export function Panel({ title, action, children, className, bodyClassName }: {
     <section className={cn('rounded-xl border bg-card shadow-xs', className)}>
       {(title || action) && (
         <header className="flex items-center justify-between gap-2 border-b px-4 py-3">
-          <h2 className="text-sm font-semibold text-navy">{title}</h2>
+          <h2 className="text-sm font-semibold text-foreground">{title}</h2>
           {action}
         </header>
       )}
@@ -62,33 +82,62 @@ export function Panel({ title, action, children, className, bodyClassName }: {
 }
 
 // ------------------------------------------------------------------- KPI tile
-export function KpiCard({ label, value, sub, to, tone = 'default', icon }: {
+/**
+ * Accent colours for tinted cards and tiles. All are theme tokens (palette + room-status colours),
+ * so they adapt to dark mode.
+ */
+export const ACCENTS = {
+  steel: { card: 'border-occupied/25 bg-occupied-bg/60', chip: 'bg-occupied/15 text-occupied', text: 'text-occupied' },
+  green: { card: 'border-available/25 bg-available-bg/60', chip: 'bg-available/15 text-available', text: 'text-available' },
+  copper: { card: 'border-reserved/25 bg-reserved-bg/60', chip: 'bg-reserved/15 text-reserved', text: 'text-reserved' },
+  red: { card: 'border-maintenance/25 bg-maintenance-bg/60', chip: 'bg-maintenance/15 text-maintenance', text: 'text-maintenance' },
+  slate: { card: 'border-border bg-muted/60', chip: 'bg-foreground/10 text-foreground', text: 'text-foreground' },
+} as const
+export type Accent = keyof typeof ACCENTS
+
+export function KpiCard({ label, value, sub, to, tone = 'default', icon, accent = 'slate' }: {
   label: string
   value: ReactNode
   sub?: ReactNode
   to?: string
   tone?: 'default' | 'good' | 'warn' | 'bad'
   icon?: ReactNode
+  accent?: Accent
 }) {
   const toneClass = {
-    default: 'text-navy',
+    default: 'text-foreground',
     good: 'text-available',
     warn: 'text-reserved',
     bad: 'text-maintenance',
   }[tone]
+  const a = ACCENTS[accent]
   const body = (
-    <div className={cn('group h-full rounded-xl border bg-card p-4 shadow-xs transition',
-      to && 'hover:border-steel/50 hover:shadow-sm')}>
-      <div className="flex items-center justify-between text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        <span>{label}</span>
-        {icon && <span className="text-steel/70">{icon}</span>}
+    <div className={cn('h-full rounded-xl border p-4 transition', a.card, to && 'hover:-translate-y-0.5 hover:shadow-md')}>
+      <div className="flex items-center gap-2.5">
+        {icon && <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg [&_svg]:size-4', a.chip)}>{icon}</span>}
+        <span className="text-sm font-medium leading-tight text-foreground">{label}</span>
       </div>
-      <div className={cn('mt-2 text-2xl font-semibold tabular-nums', toneClass)}>{value}</div>
-      {sub && <div className="mt-1 text-xs text-muted-foreground">{sub}</div>}
-      {to && <div className="mt-2 text-xs font-medium text-steel opacity-0 transition group-hover:opacity-100">View details →</div>}
+      <div className={cn('mt-3 text-xl font-bold tabular-nums leading-none', toneClass)}>{value}</div>
+      {sub && <div className="mt-2 text-xs text-muted-foreground">{sub}</div>}
     </div>
   )
-  return to ? <Link to={to} className="block h-full focus-visible:outline-2 focus-visible:outline-ring rounded-xl">{body}</Link> : body
+  return to
+    ? <Link to={to} className="block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-ring">{body}</Link>
+    : body
+}
+
+/** A coloured shortcut tile (icon above label), used in the dashboard's quick actions. */
+export function ActionTile({ to, label, icon, accent }: { to: string; label: string; icon: ReactNode; accent: Accent }) {
+  const a = ACCENTS[accent]
+  return (
+    <Link to={to} className={cn(
+      'flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl border p-3 text-center text-sm font-semibold leading-tight transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-ring',
+      a.card, a.text,
+    )}>
+      <span className="[&_svg]:size-5">{icon}</span>
+      {label}
+    </Link>
+  )
 }
 
 // --------------------------------------------------------------- status pills
@@ -187,7 +236,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
         <Icon className="size-6" />
       </div>
       <div>
-        <p className="font-semibold text-navy">{forbidden ? 'Access denied' : 'Could not load this page'}</p>
+        <p className="font-semibold text-foreground">{forbidden ? 'Access denied' : 'Could not load this page'}</p>
         <p className="mt-1 max-w-md text-sm text-muted-foreground">{errorMessage(error)}</p>
         {forbidden && <p className="mt-1 text-xs text-muted-foreground">The server refused this request (HTTP 403).</p>}
       </div>
@@ -200,8 +249,8 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
 export function EmptyState({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-      <Inbox className="size-8 text-mist" />
-      <p className="font-medium text-navy">{title}</p>
+      <Inbox className="size-8 text-muted-foreground/50" />
+      <p className="font-medium text-foreground">{title}</p>
       {description && <p className="text-sm text-muted-foreground">{description}</p>}
       {action}
     </div>
@@ -219,7 +268,7 @@ export function Field({ label, error, hint, children, className, htmlFor }: {
 }) {
   return (
     <div className={cn('space-y-1.5', className)}>
-      <label htmlFor={htmlFor} className="text-sm font-medium text-navy">{label}</label>
+      <label htmlFor={htmlFor} className="text-sm font-medium text-foreground">{label}</label>
       {children}
       {error ? <p className="text-xs text-destructive" role="alert">{error}</p>
         : hint && <p className="text-xs text-muted-foreground">{hint}</p>}
@@ -233,7 +282,7 @@ export const NativeSelect = forwardRef<HTMLSelectElement, SelectHTMLAttributes<H
     return (
       <select
         ref={ref}
-        className={cn('h-8 rounded-lg border border-input bg-white px-2.5 text-sm text-navy outline-none',
+        className={cn('h-8 rounded-lg border border-input bg-card px-2.5 text-sm text-foreground outline-none',
           'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive',
           className)}
         {...props}
@@ -248,7 +297,7 @@ export function Stat({ label, value, className }: { label: string; value: ReactN
   return (
     <div className={className}>
       <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="font-semibold tabular-nums text-navy">{value}</div>
+      <div className="font-semibold tabular-nums text-foreground">{value}</div>
     </div>
   )
 }

@@ -1,7 +1,8 @@
 import {
   Activity, BarChart3, Bell, Building2, ClipboardCheck, FileText, LayoutDashboard, LogOut, Menu, Receipt,
-  UserPlus, Users, Wallet, Wrench, Shuffle, ChevronRight,
+  UserPlus, Users, Wallet, Wrench, Shuffle, ChevronRight, Moon, Sun,
 } from 'lucide-react'
+import { useTheme } from 'next-themes'
 import { Suspense, useState, type ComponentType } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
@@ -124,6 +125,18 @@ function useCurrentPage() {
   return null
 }
 
+function ThemeToggle() {
+  const { resolvedTheme, setTheme } = useTheme()
+  const dark = resolvedTheme === 'dark'
+  const label = dark ? 'Switch to light mode' : 'Switch to dark mode'
+  return (
+    <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground" aria-label={label} title={label}
+      onClick={() => setTheme(dark ? 'light' : 'dark')}>
+      {dark ? <Sun /> : <Moon />}
+    </Button>
+  )
+}
+
 function UserMenu() {
   const { user, isOwner, logout } = useAuth()
   const navigate = useNavigate()
@@ -131,10 +144,10 @@ function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className="ml-auto flex items-center gap-2.5 rounded-full p-1 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 sm:pl-3"
+        className="flex items-center gap-2.5 rounded-full p-1 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 sm:pl-3"
         aria-label="Account menu"
       >
-        <span className="hidden text-sm font-medium text-navy sm:inline">{user.name}</span>
+        <span className="hidden text-sm font-medium text-foreground sm:inline">{user.name}</span>
         <span className="grid size-9 place-items-center rounded-full bg-steel text-sm font-semibold text-white" aria-hidden>
           {initials(user.name)}
         </span>
@@ -145,7 +158,7 @@ function UserMenu() {
             {initials(user.name)}
           </span>
           <div className="min-w-0 leading-tight">
-            <p className="truncate font-medium text-navy">{user.name}</p>
+            <p className="truncate font-medium text-foreground">{user.name}</p>
             <p className="truncate text-xs text-muted-foreground">{user.email}</p>
             <span className="mt-1 inline-block rounded-full bg-copper/15 px-2 py-0.5 text-[11px] font-medium text-reserved">
               {isOwner ? 'Owner' : 'Building manager'}
@@ -187,21 +200,24 @@ function TopBar({ onMenu, menuLabel }: { onMenu: () => void; menuLabel: string }
   const { user } = useAuth()
   const current = useCurrentPage()
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-white/95 px-4 backdrop-blur sm:px-6">
-      <Button variant="outline" size="icon" className="border-navy/25 text-navy" aria-label={menuLabel} title={menuLabel} onClick={onMenu}>
+    <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-card/95 px-4 backdrop-blur sm:px-6">
+      <Button variant="outline" size="icon" className="border-foreground/25 text-foreground" aria-label={menuLabel} title={menuLabel} onClick={onMenu}>
         <Menu />
       </Button>
       {current ? (
         <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
           <span className="hidden text-muted-foreground sm:inline">{current.section}</span>
           <ChevronRight className="hidden size-4 shrink-0 text-muted-foreground/60 sm:block" aria-hidden />
-          <NavLink to={current.item.to} className="flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 font-medium text-navy hover:bg-muted">
-            <current.item.icon className="size-4 shrink-0 text-steel" />
+          <NavLink to={current.item.to} className="flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 font-medium text-foreground hover:bg-muted">
+            <current.item.icon className="size-4 shrink-0 text-primary" />
             <span className="truncate">{current.item.label}</span>
           </NavLink>
         </nav>
-      ) : <span className="font-semibold text-navy">Waha Residences</span>}
-      {user && <UserMenu />}
+      ) : <span className="font-semibold text-foreground">Waha Residences</span>}
+      <div className="ml-auto flex items-center gap-1 sm:gap-2">
+        <ThemeToggle />
+        {user && <UserMenu />}
+      </div>
     </header>
   )
 }

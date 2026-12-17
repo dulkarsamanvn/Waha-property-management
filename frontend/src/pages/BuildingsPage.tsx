@@ -35,13 +35,13 @@ export function BuildingsPage() {
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {data.map((b) => (
             <Link key={b.id} to={`/buildings/${b.id}`}
-              className="group rounded-xl border bg-card p-5 shadow-xs transition hover:border-steel/50 hover:shadow-md">
+              className="group rounded-xl border bg-card p-5 shadow-xs transition hover:border-primary/50 hover:shadow-md">
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <div className="grid size-10 place-items-center rounded-lg bg-secondary text-steel"><Building2 className="size-5" /></div>
+                  <div className="grid size-10 place-items-center rounded-lg bg-secondary text-primary"><Building2 className="size-5" /></div>
                   <div>
                     <p className="text-xs font-semibold text-copper">{b.code}</p>
-                    <p className="font-semibold text-navy">{b.name}</p>
+                    <p className="font-semibold text-foreground">{b.name}</p>
                     <p className="text-xs text-muted-foreground">{b.area}</p>
                   </div>
                 </div>
@@ -49,7 +49,7 @@ export function BuildingsPage() {
               </div>
 
               <div className="mt-4 flex items-baseline justify-between">
-                <span className={cn('text-2xl font-semibold tabular-nums', b.occupancy_rate < 75 ? 'text-maintenance' : 'text-navy')}>
+                <span className={cn('text-2xl font-semibold tabular-nums', b.occupancy_rate < 75 ? 'text-maintenance' : 'text-foreground')}>
                   {pct(b.occupancy_rate)}
                 </span>
                 <span className="text-xs text-muted-foreground">{number(b.occupied_rooms)} / {number(b.total_rooms)} rooms occupied</span>
@@ -69,7 +69,7 @@ export function BuildingsPage() {
 
               <div className="mt-4 flex items-center justify-between text-xs text-muted-foreground">
                 <span className="flex items-center gap-1.5"><User className="size-3.5" /> {b.manager_name ?? 'Unassigned'}</span>
-                <span className="flex items-center gap-0.5 font-medium text-steel">Rooms <ChevronRight className="size-3.5 transition group-hover:translate-x-0.5" /></span>
+                <span className="flex items-center gap-0.5 font-medium text-primary">Rooms <ChevronRight className="size-3.5 transition group-hover:translate-x-0.5" /></span>
               </div>
             </Link>
           ))}

@@ -1,3 +1,4 @@
+import { BarChart3, CalendarClock, Receipt, Wallet } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { TrendChart } from '@/components/charts'
@@ -32,17 +33,17 @@ export function FinancePage() {
       <PageHeader title="Finance" description="Revenue against expenses, by month and by building. Every figure is summed from payments, rent charges and expense records."
         actions={<span className="max-w-xs text-xs text-muted-foreground">A full general ledger lives in the accounting system (e.g. Xero / Zoho Books); this view feeds it.</span>} />
       <FilterBar>
-        <Input type="month" value={month} onChange={(e) => set({ month: e.target.value })} className="bg-white sm:w-44" aria-label="Month" />
+        <Input type="month" value={month} onChange={(e) => set({ month: e.target.value })} className="bg-card sm:w-44" aria-label="Month" />
       </FilterBar>
 
       {!data ? <LoadingBlock rows={10} /> : (
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <KpiCard label={`Rent due · ${data.label}`} value={money(data.totals.due)} sub="Charges falling due this month" />
-            <KpiCard label="Collected" value={money(data.totals.collected)}
+            <KpiCard accent="steel" icon={<CalendarClock />} label={`Rent due · ${data.label}`} value={money(data.totals.due)} sub="Charges falling due this month" />
+            <KpiCard accent="green" icon={<Wallet />} label="Collected" value={money(data.totals.collected)}
               sub={data.totals.due ? `${pct((data.totals.collected / data.totals.due) * 100, 0)} of rent due` : undefined} to="/payments?tab=recent" />
-            <KpiCard label="Expenses" value={money(data.totals.expenses)} to={`/expenses?month=${data.month}`} />
-            <KpiCard label="Operating profit" value={money(data.totals.profit)} tone={data.totals.profit >= 0 ? 'good' : 'bad'}
+            <KpiCard accent="copper" icon={<Receipt />} label="Expenses" value={money(data.totals.expenses)} to={`/expenses?month=${data.month}`} />
+            <KpiCard accent="slate" icon={<BarChart3 />} label="Operating profit" value={money(data.totals.profit)} tone={data.totals.profit >= 0 ? 'good' : 'bad'}
               sub={data.totals.collected ? `Margin ${pct((data.totals.profit / data.totals.collected) * 100)}` : undefined} />
           </div>
 
@@ -80,7 +81,7 @@ export function FinancePage() {
                 <TableBody>
                   {data.buildings.map((b) => (
                     <TableRow key={b.building_id}>
-                      <TableCell className="pl-4"><Link to={`/buildings/${b.building_id}`} className="font-medium text-steel hover:underline">{b.building}</Link>
+                      <TableCell className="pl-4"><Link to={`/buildings/${b.building_id}`} className="font-medium text-primary hover:underline">{b.building}</Link>
                         <span className="ml-2 text-muted-foreground">{b.name}</span></TableCell>
                       <TableCell>{b.manager_name ?? '—'}</TableCell>
                       <TableCell className="text-right tabular-nums">{money(b.due)}</TableCell>

@@ -5,7 +5,7 @@ from rest_framework.response import Response
 class StandardPagination(PageNumberPagination):
     """Server-side paging: the browser never loads thousands of rows at once."""
 
-    page_size = 100
+    page_size = 25            # tables; callers may ask for more with ?page_size=
     page_size_query_param = "page_size"
     max_page_size = 200
 

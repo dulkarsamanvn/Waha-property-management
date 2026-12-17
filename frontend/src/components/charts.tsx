@@ -10,12 +10,12 @@ import type { BuildingStats, TrendRow } from '@/lib/types'
 /*
   Chart colours: steps of the Waha palette with enough saturation to read as colour,
   validated for colour-blind separation (scripts/validate_palette.js):
-    SERIES_1 #2E6DA6 (steel)   SERIES_2 #B8703F (copper)
+    SERIES_1 steel, SERIES_2 copper: values per theme in index.css (--chart-1/--chart-2)
 */
-export const SERIES_1 = '#2E6DA6'
-export const SERIES_2 = '#B8703F'
-const AXIS = '#556579'
-const GRID = '#E3E9ED'
+export const SERIES_1 = 'var(--chart-1)'
+export const SERIES_2 = 'var(--chart-2)'
+const AXIS = 'var(--chart-axis)'
+const GRID = 'var(--chart-grid)'
 
 const axisProps = { stroke: AXIS, fontSize: 12, tickLine: false, axisLine: false } as const
 
@@ -28,10 +28,10 @@ function ChartTooltip({ active, payload, label, format }: {
   if (!active || !payload?.length) return null
   const title = (payload[0].payload?.name as string | undefined) ?? label
   return (
-    <div className="rounded-lg border bg-white px-3 py-2 text-xs shadow-md">
-      <p className="mb-1 font-semibold text-navy">{title}</p>
+    <div className="rounded-lg border bg-card px-3 py-2 text-xs shadow-md">
+      <p className="mb-1 font-semibold text-foreground">{title}</p>
       {payload.map((p) => (
-        <p key={p.name} className="flex items-center gap-2 text-navy">
+        <p key={p.name} className="flex items-center gap-2 text-foreground">
           <span className="inline-block size-2.5 rounded-sm" style={{ background: p.color }} />
           <span className="text-muted-foreground">{p.name}</span>
           <span className="ml-auto font-medium tabular-nums">{format(Number(p.value))}</span>
@@ -91,12 +91,12 @@ export function TrendChart({ data, height = 260 }: { data: TrendRow[]; height?: 
         <YAxis {...axisProps} width={64} tickFormatter={(v) => moneyCompact(v).replace('AED ', '')} />
         <Tooltip content={<ChartTooltip format={(v) => money(v)} />} cursor={{ stroke: AXIS, strokeDasharray: '3 3' }} />
         <Legend verticalAlign="top" align="left" height={28} iconType="plainline"
-          formatter={(v) => <span className="text-xs text-navy">{v}</span>} />
+          formatter={(v) => <span className="text-xs text-foreground">{v}</span>} />
         <Line type="monotone" dataKey="collected" name="Rent collected" stroke={SERIES_1} strokeWidth={2}
-          dot={{ r: 4, fill: SERIES_1, stroke: '#fff', strokeWidth: 2 }} activeDot={{ r: 6 }}
+          dot={{ r: 4, fill: SERIES_1, stroke: 'var(--card)', strokeWidth: 2 }} activeDot={{ r: 6 }}
           label={endLabel('Collected', SERIES_1)} />
         <Line type="monotone" dataKey="expenses" name="Expenses" stroke={SERIES_2} strokeWidth={2}
-          dot={{ r: 4, fill: SERIES_2, stroke: '#fff', strokeWidth: 2 }} activeDot={{ r: 6 }}
+          dot={{ r: 4, fill: SERIES_2, stroke: 'var(--card)', strokeWidth: 2 }} activeDot={{ r: 6 }}
           label={endLabel('Expenses', SERIES_2)} />
       </LineChart>
     </ResponsiveContainer>

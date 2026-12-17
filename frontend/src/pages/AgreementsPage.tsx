@@ -57,7 +57,7 @@ export function AgreementsPage() {
                     const daysLeft = Math.ceil((new Date(a.end_date).getTime() - today.getTime()) / 86_400_000)
                     return (
                       <TableRow key={a.id}>
-                        <TableCell className="pl-4"><Link to={`/agreements/${a.id}`} className="font-medium text-steel hover:underline">{a.tenant_name}</Link></TableCell>
+                        <TableCell className="pl-4"><Link to={`/agreements/${a.id}`} className="font-medium text-primary hover:underline">{a.tenant_name}</Link></TableCell>
                         <TableCell>{a.building_code} · {a.room_number}</TableCell>
                         <TableCell>
                           {formatDate(a.start_date)} – {formatDate(a.end_date)}

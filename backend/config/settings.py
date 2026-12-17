@@ -134,7 +134,7 @@ REST_FRAMEWORK = {
         "rest_framework.filters.OrderingFilter",
     ],
     "DEFAULT_PAGINATION_CLASS": "core.pagination.StandardPagination",
-    "PAGE_SIZE": 100,
+    "PAGE_SIZE": 25,
     "DEFAULT_THROTTLE_RATES": {"login": "10/min"},
     "COERCE_DECIMAL_TO_STRING": False,  # money as JSON numbers, not strings
     "DATE_FORMAT": "%Y-%m-%d",

@@ -57,7 +57,7 @@ export function PaymentsPage() {
                     {overdue.data.results.map((r) => (
                       <TableRow key={r.id}>
                         <TableCell className="pl-4">
-                          <Link to={`/agreements/${r.id}`} className="font-medium text-steel hover:underline">{r.tenant_name}</Link>
+                          <Link to={`/agreements/${r.id}`} className="font-medium text-primary hover:underline">{r.tenant_name}</Link>
                           <div className="text-xs text-muted-foreground">{r.tenant_phone}</div>
                         </TableCell>
                         <TableCell>
@@ -66,7 +66,7 @@ export function PaymentsPage() {
                         </TableCell>
                         <TableCell className="text-right font-semibold tabular-nums text-maintenance">{money(r.balance)}</TableCell>
                         <TableCell>
-                          <span className={cn('font-medium', r.days_overdue > 60 ? 'text-maintenance' : r.days_overdue > 30 ? 'text-reserved' : 'text-navy')}>
+                          <span className={cn('font-medium', r.days_overdue > 60 ? 'text-maintenance' : r.days_overdue > 30 ? 'text-reserved' : 'text-foreground')}>
                             {r.days_overdue} days
                           </span>
                           <div className="text-xs text-muted-foreground">since {formatDate(r.oldest_unpaid_due)}</div>
@@ -107,7 +107,7 @@ export function PaymentsPage() {
                   {recent.data.results.map((p) => (
                     <TableRow key={p.id}>
                       <TableCell className="pl-4">{formatDate(p.paid_on)}</TableCell>
-                      <TableCell><Link to={`/agreements/${p.agreement}`} className="text-steel hover:underline">{p.tenant_name}</Link></TableCell>
+                      <TableCell><Link to={`/agreements/${p.agreement}`} className="text-primary hover:underline">{p.tenant_name}</Link></TableCell>
                       <TableCell>{p.building_code} · {p.room_number}</TableCell>
                       <TableCell>{titleCase(p.method)}</TableCell>
                       <TableCell className="text-muted-foreground">{p.reference || '—'}</TableCell>

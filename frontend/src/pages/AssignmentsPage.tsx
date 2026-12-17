@@ -42,7 +42,7 @@ export function AssignmentsPage() {
                   return (
                     <TableRow key={a.id}>
                       <TableCell className="pl-4">
-                        <Link to={`/buildings/${a.id}`} className="font-medium text-steel hover:underline">{a.code}</Link>
+                        <Link to={`/buildings/${a.id}`} className="font-medium text-primary hover:underline">{a.code}</Link>
                         <span className="ml-2 text-muted-foreground">{a.name}</span>
                       </TableCell>
                       <TableCell>
@@ -65,7 +65,7 @@ export function AssignmentsPage() {
             <ul className="space-y-4">
               {managers.data.map((m) => (
                 <li key={m.id}>
-                  <p className="font-medium text-navy">{m.name}</p>
+                  <p className="font-medium text-foreground">{m.name}</p>
                   <p className="text-xs text-muted-foreground">{m.email}</p>
                   <div className="mt-1.5 flex flex-wrap gap-1">
                     {m.buildings.length ? m.buildings.map((b) => <Pill key={b.id} className="bg-secondary">{b.code}</Pill>)

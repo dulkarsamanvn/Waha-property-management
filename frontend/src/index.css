@@ -1,13 +1,16 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import "@fontsource/poppins/400.css";
+@import "@fontsource/poppins/500.css";
+@import "@fontsource/poppins/600.css";
+@import "@fontsource/poppins/700.css";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
     --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', sans-serif;
+    --font-sans: 'Poppins', ui-sans-serif, system-ui, sans-serif;
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -119,6 +122,57 @@
     --status-reserved-bg: #F6ECE5;
     --status-maintenance: #B42318;
     --status-maintenance-bg: #FCE9E7;
+    --chart-axis: #556579;
+    --chart-grid: #E3E9ED;
+}
+
+/*
+  Dark theme: the same palette on navy surfaces.
+  Text and links step lighter so they stay readable; chart series were re-validated
+  against the dark card (#16243A): #5B9BD5 (steel) and #C9804D (copper) pass every check.
+  Fixed brand colours (navy panel, copper, steel avatar) stay the same in both themes.
+*/
+.dark {
+    --background: #0E1A2B;
+    --foreground: #E6EDF2;
+    --card: #16243A;
+    --card-foreground: #E6EDF2;
+    --popover: #1A2A42;
+    --popover-foreground: #E6EDF2;
+    --primary: #6FA4CF;
+    --primary-foreground: #0E1A2B;
+    --secondary: #22344F;
+    --secondary-foreground: #E6EDF2;
+    --muted: #1D2E47;
+    --muted-foreground: #9DAEC0;
+    --accent: #22344F;
+    --accent-foreground: #E6EDF2;
+    --destructive: #F0796D;
+    --border: #2A3D5A;
+    --input: #3A5070;
+    --ring: #6FA4CF;
+    --chart-1: #5B9BD5;
+    --chart-2: #C9804D;
+    --chart-3: #E6EDF2;
+    --chart-4: #3A5070;
+    --chart-5: #9DAEC0;
+    --chart-axis: #9DAEC0;
+    --chart-grid: #26385398;
+    --sidebar: #0A1422;
+    --sidebar-foreground: #C9D6E0;
+    --sidebar-accent: #1A2A42;
+    --sidebar-border: #1F3048;
+
+    --status-available: #5CC48A;
+    --status-available-bg: #173528;
+    --status-occupied: #7FB2DC;
+    --status-occupied-bg: #1A3150;
+    --status-reserved: #DDA27F;
+    --status-reserved-bg: #3A2A22;
+    --status-maintenance: #F0796D;
+    --status-maintenance-bg: #3D1E20;
+
+    color-scheme: dark;
 }
 
 @layer base {
@@ -130,5 +184,7 @@
     }
   html {
     @apply font-sans;
+    /* Poppins runs wide; a 14px root scales all rem-based text and spacing down 12.5% */
+    font-size: 14px;
     }
 }

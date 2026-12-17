@@ -20,7 +20,9 @@ export function MaintenancePage() {
   const building = get('building')
   const priority = get('priority')
   const search = get('search')
-  const [creating, setCreating] = useState(false)
+  // ?new=1 opens the form (used by the dashboard's quick actions)
+  const creating = get('new') === '1'
+  const setCreating = (open: boolean) => set({ new: open ? '1' : null }, false)
   const [completing, setCompleting] = useState<MaintenanceItem | null>(null)
 
   const { data, error, isFetching } = useGet<Paginated<MaintenanceItem>>('/maintenance/', {
@@ -65,11 +67,11 @@ export function MaintenancePage() {
                   {data.results.map((m) => (
                     <TableRow key={m.id}>
                       <TableCell className="max-w-64 pl-4">
-                        <p className="truncate font-medium text-navy" title={m.description}>{m.description}</p>
+                        <p className="truncate font-medium text-foreground" title={m.description}>{m.description}</p>
                         {m.blocks_room && <p className="text-xs text-maintenance">Room unavailable during work</p>}
                       </TableCell>
                       <TableCell>
-                        <Link to={`/buildings/${m.building}?room=${m.room}`} className="text-steel hover:underline">{m.building_code} · {m.room_number}</Link>
+                        <Link to={`/buildings/${m.building}?room=${m.room}`} className="text-primary hover:underline">{m.building_code} · {m.room_number}</Link>
                         <div className="mt-0.5"><StatusBadge status={m.room_status} /></div>
                       </TableCell>
                       <TableCell><StatePill value={m.priority} /></TableCell>

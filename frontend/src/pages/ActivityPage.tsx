@@ -43,7 +43,7 @@ export function ActivityPage() {
                   <TableRow key={a.id}>
                     <TableCell className="pl-4 whitespace-nowrap text-muted-foreground">{formatDateTime(a.created_at)}</TableCell>
                     <TableCell>{a.user_name ?? '—'}</TableCell>
-                    <TableCell className="font-medium text-navy">{titleCase(a.action)}</TableCell>
+                    <TableCell className="font-medium text-foreground">{titleCase(a.action)}</TableCell>
                     <TableCell>{a.building_code ? <Pill className="bg-secondary">{a.building_code}</Pill> : '—'}</TableCell>
                     <TableCell className="pr-4 text-muted-foreground">{describe(a.details) || `${a.entity} #${a.entity_id}`}</TableCell>
                   </TableRow>

@@ -43,7 +43,7 @@ function FormDialog({ open, onOpenChange, title, description, children, onSubmit
       <DialogContent className={wide ? 'sm:max-w-lg' : 'sm:max-w-md'}>
         <form onSubmit={(e) => { e.preventDefault(); onSubmit() }} noValidate className="grid gap-4">
           <DialogHeader>
-            <DialogTitle className="text-navy">{title}</DialogTitle>
+            <DialogTitle className="text-foreground">{title}</DialogTitle>
             {description && <DialogDescription>{description}</DialogDescription>}
           </DialogHeader>
           {children}
@@ -91,7 +91,7 @@ export function RecordPaymentDialog({ open, onOpenChange, agreementId, tenantNam
   const e = form.formState.errors
   return (
     <FormDialog open={open} onOpenChange={onOpenChange} title="Record payment" submitLabel="Record payment"
-      description={<>{tenantName} · current balance <b className="text-navy">{money(balance)}</b></>}
+      description={<>{tenantName} · current balance <b className="text-foreground">{money(balance)}</b></>}
       submitting={write.isPending}
       onSubmit={form.handleSubmit((v) => write.mutateAsync({ ...v, agreement: agreementId })
         .catch((err) => applyServerErrors(form, err)))}>
@@ -279,7 +279,7 @@ export function NewMaintenanceDialog({ open, onOpenChange, buildings, preset }: 
         </div>
       )}
       <Field label="Description" error={e.description?.message}>
-        <textarea rows={3} className="w-full rounded-lg border border-input bg-white px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        <textarea rows={3} className="w-full rounded-lg border border-input bg-card px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
           placeholder="e.g. AC not cooling in bedroom" {...form.register('description')} />
       </Field>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -298,7 +298,7 @@ export function NewMaintenanceDialog({ open, onOpenChange, buildings, preset }: 
       <label className="flex items-start gap-3 rounded-lg border p-3 text-sm">
         <input type="checkbox" className="mt-0.5 size-4 accent-[var(--brand-steel)]" {...form.register('blocks_room')} />
         <span>
-          <b className="text-navy">Room is unavailable during this work</b>
+          <b className="text-foreground">Room is unavailable during this work</b>
           <span className="block text-muted-foreground">The room is marked "Maintenance" and returns to its previous status when the request is completed.</span>
         </span>
       </label>
