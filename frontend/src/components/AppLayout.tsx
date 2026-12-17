@@ -1,11 +1,12 @@
 import {
-  Activity, BarChart3, Bell, Building2, ClipboardCheck, FileText, LayoutDashboard, LogOut, Menu, Receipt,
+  Activity, BarChart3, KeyRound, Bell, Building2, ClipboardCheck, FileText, LayoutDashboard, LogOut, Menu, Receipt,
   UserPlus, Users, Wallet, Wrench, Shuffle, ChevronRight,
 } from 'lucide-react'
 import { Suspense, useState, type ComponentType } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '@/auth/AuthProvider'
+import { ChangePasswordDialog } from '@/components/ChangePasswordDialog'
 import { LoadingBlock } from '@/components/common'
 import { Button } from '@/components/ui/button'
 import {
@@ -129,8 +130,11 @@ function useCurrentPage() {
 function UserMenu() {
   const { user, isOwner, logout } = useAuth()
   const navigate = useNavigate()
+  const [changingPassword, setChangingPassword] = useState(false)
   if (!user) return null
   return (
+    <>
+    <ChangePasswordDialog open={changingPassword} onOpenChange={setChangingPassword} />
     <DropdownMenu>
       <DropdownMenuTrigger
         className="flex items-center gap-2.5 rounded-full p-1 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 sm:pl-3"
@@ -177,11 +181,15 @@ function UserMenu() {
           <Activity /> Activity log
         </DropdownMenuItem>
         <DropdownMenuSeparator />
+        <DropdownMenuItem onClick={() => setChangingPassword(true)}>
+          <KeyRound /> Change password
+        </DropdownMenuItem>
         <DropdownMenuItem variant="destructive" onClick={async () => { await logout(); navigate('/login') }}>
           <LogOut /> Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
+    </>
   )
 }
 

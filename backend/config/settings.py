@@ -135,7 +135,7 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": "core.pagination.StandardPagination",
     "PAGE_SIZE": 25,
-    "DEFAULT_THROTTLE_RATES": {"login": "10/min"},
+    "DEFAULT_THROTTLE_RATES": {"login": "10/min", "password": "5/min"},
     "COERCE_DECIMAL_TO_STRING": False,  # money as JSON numbers, not strings
     "DATE_FORMAT": "%Y-%m-%d",
 }

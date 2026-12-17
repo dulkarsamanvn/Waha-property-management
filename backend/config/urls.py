@@ -5,6 +5,7 @@ from rest_framework.routers import DefaultRouter
 
 from accounts.views import (
     AssignmentViewSet,
+    ChangePasswordView,
     CsrfView,
     LoginView,
     LogoutView,
@@ -43,6 +44,7 @@ api_urlpatterns = [
     path("auth/refresh/", RefreshView.as_view(), name="refresh"),
     path("auth/logout/", LogoutView.as_view(), name="logout"),
     path("me/", MeView.as_view(), name="me"),
+    path("me/password/", ChangePasswordView.as_view(), name="change-password"),
     # workflows + reports
     path("onboarding/", OnboardingView.as_view(), name="onboarding"),
     path("dashboard/", DashboardView.as_view(), name="dashboard"),

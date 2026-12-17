@@ -27,6 +27,7 @@ from .cookies import clear_auth_cookies, set_auth_cookies
 from .models import User
 from .serializers import (
     AssignmentSerializer,
+    ChangePasswordSerializer,
     CreateManagerSerializer,
     DeactivateManagerSerializer,
     LoginSerializer,
@@ -127,6 +128,31 @@ class MeView(APIView):
 
     def get(self, request):
         return Response(UserSerializer(request.user).data)
+
+
+class ChangePasswordView(APIView):
+    """
+    POST /api/me/password/  {current_password, new_password}
+    Every other session is signed out (their refresh tokens are blacklisted); this browser gets fresh
+    cookies so the user stays signed in here.
+    """
+
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password"  # slows guessing of the current password from a hijacked session
+
+    @transaction.atomic
+    def post(self, request):
+        user = request.user
+        s = ChangePasswordSerializer(data=request.data, context={"user": user})
+        s.is_valid(raise_exception=True)
+        user.set_password(s.validated_data["new_password"])
+        user.save(update_fields=["password"])
+        _end_sessions(user)
+        log_action(user, "PASSWORD_CHANGED", "User", user.pk)
+        refresh = RefreshToken.for_user(user)
+        response = Response(status=204)
+        set_auth_cookies(response, access=str(refresh.access_token), refresh=str(refresh))
+        return response
 
 
 class ManagerViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
