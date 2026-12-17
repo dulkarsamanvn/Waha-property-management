@@ -9,7 +9,7 @@ The API runs on Render's free plan and sleeps after 15 minutes without traffic. 
 
 | Login | Role | Buildings |
 |---|---|---|
-| owner@waha.demo | Owner | All 9 |
+| admin@gmail.com | Owner | All 9 |
 | manager.a@waha.demo | Manager (Sara Khan) | WR-01, WR-02, WR-03 |
 | manager.b@waha.demo | Manager (Ravi Menon) | WR-04, WR-05, WR-06 |
 | manager.c@waha.demo | Manager (Layla Nasser) | WR-07, WR-08, WR-09 |

@@ -10,21 +10,12 @@ import { AuthShell } from '@/components/AuthShell'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { errorMessage } from '@/lib/api'
-import { cn } from '@/lib/utils'
 
 const schema = z.object({
   email: z.string().trim().email('Enter a valid email address'),
   password: z.string().min(1, 'Enter your password'),
 })
 type FormValues = z.infer<typeof schema>
-
-const DEMO_ACCOUNTS = [
-  { email: 'owner@waha.demo', label: 'Owner', note: 'All buildings' },
-  { email: 'manager.a@waha.demo', label: 'Manager A', note: 'WR-01 – 03' },
-  { email: 'manager.b@waha.demo', label: 'Manager B', note: 'WR-04 – 06' },
-  { email: 'manager.c@waha.demo', label: 'Manager C', note: 'WR-07 – 09' },
-]
-const DEMO_PASSWORD = 'Demo@2026'
 
 export function LoginPage() {
   const { user, login } = useAuth()
@@ -39,7 +30,6 @@ export function LoginPage() {
 
   const from = (location.state as { from?: string } | null)?.from ?? '/dashboard'
   const errors = form.formState.errors
-  const email = form.watch('email')
 
   const onSubmit = form.handleSubmit(async ({ email, password }) => {
     setServerError(null)
@@ -50,13 +40,6 @@ export function LoginPage() {
       setServerError(errorMessage(err, 'Sign in failed.'))
     }
   })
-
-  const fillDemo = (address: string) => {
-    const opts = { shouldValidate: form.formState.isSubmitted }
-    form.setValue('email', address, opts)
-    form.setValue('password', DEMO_PASSWORD, opts)
-    setServerError(null)
-  }
 
   return (
     <AuthShell title="Welcome back" subtitle="Sign in to Waha Residences">
@@ -112,30 +95,6 @@ export function LoginPage() {
             </Button>
           </form>
 
-          {/* demo accounts: kept for the assessment walkthrough */}
-          <div className="mt-10">
-            <div className="flex items-center gap-3 text-xs text-muted-foreground">
-              <span className="h-px flex-1 bg-border" />
-              Demo accounts
-              <span className="h-px flex-1 bg-border" />
-            </div>
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              {DEMO_ACCOUNTS.map((a) => {
-                const active = email === a.email
-                return (
-                  <button key={a.email} type="button" onClick={() => fillDemo(a.email)} aria-pressed={active}
-                    className={cn('rounded-xl border px-3 py-2.5 text-left transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                      active ? 'border-primary bg-primary/5' : 'bg-card/60 hover:border-primary/40 hover:bg-card')}>
-                    <span className="block text-sm font-medium text-foreground">{a.label}</span>
-                    <span className="block text-xs text-muted-foreground">{a.note}</span>
-                  </button>
-                )
-              })}
-            </div>
-            <p className="mt-3 text-center text-xs text-muted-foreground">
-              Password for all: <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-foreground">{DEMO_PASSWORD}</code>
-            </p>
-          </div>
     </AuthShell>
   )
 }

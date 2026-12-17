@@ -22,7 +22,7 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 from django.db import connection, transaction
-from django.db.models import DecimalField, OuterRef, Subquery, Sum, Value
+from django.db.models import DecimalField, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 from faker import Faker
@@ -37,9 +37,10 @@ User = get_user_model()
 PASSWORD = "Demo@2026"
 BATCH = 1000
 
+OWNER_EMAIL = "admin@gmail.com"
 USERS = [
     # email, first, last, role
-    ("owner@waha.demo", "Omar", "Haddad", "OWNER"),
+    (OWNER_EMAIL, "Omar", "Haddad", "OWNER"),
     ("manager.a@waha.demo", "Sara", "Khan", "MANAGER"),
     ("manager.b@waha.demo", "Ravi", "Menon", "MANAGER"),
     ("manager.c@waha.demo", "Layla", "Nasser", "MANAGER"),
@@ -122,7 +123,7 @@ class Command(BaseCommand):
         ]
         with connection.cursor() as cur:
             cur.execute(f"TRUNCATE {', '.join(tables)} RESTART IDENTITY CASCADE")
-        User.objects.filter(email__endswith="@waha.demo").delete()
+        User.objects.filter(Q(email__endswith="@waha.demo") | Q(email__iexact=OWNER_EMAIL)).delete()
 
     def create_users(self):
         users = []
@@ -363,7 +364,7 @@ class Command(BaseCommand):
             r = ReviewRequest(building=b, kind=kind, title=title, message=msg, amount=amount,
                               status=status, submitted_by=b.manager)
             if status != "PENDING":
-                r.reviewed_by = User.objects.get(role="OWNER", email__endswith="@waha.demo")
+                r.reviewed_by = User.objects.get(role="OWNER", email=OWNER_EMAIL)
                 r.reviewed_at = aware(self.today - timedelta(days=max(days_ago - 2, 0)), 15)
                 r.owner_comment = {"APPROVED": "Approved - proceed.", "REJECTED": "Defer to next quarter.",
                                    "ACKNOWLEDGED": "Thanks, noted."}[status]
