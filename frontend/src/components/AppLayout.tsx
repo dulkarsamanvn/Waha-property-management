@@ -8,6 +8,10 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/auth/AuthProvider'
 import { LoadingBlock } from '@/components/common'
 import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
 
@@ -110,10 +114,6 @@ function initials(name: string) {
   return name.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()
 }
 
-function roleLine(user: NonNullable<ReturnType<typeof useAuth>['user']>) {
-  return user.role === 'OWNER' ? 'Owner · all buildings' : `Manager · ${user.buildings.map((b) => b.code).join(', ') || 'no buildings'}`
-}
-
 /** Section and page for the current URL; detail pages (/buildings/4) match their list page. */
 function useCurrentPage() {
   const { pathname } = useLocation()
@@ -124,9 +124,67 @@ function useCurrentPage() {
   return null
 }
 
-function TopBar({ onMenu, menuLabel }: { onMenu: () => void; menuLabel: string }) {
-  const { user, logout } = useAuth()
+function UserMenu() {
+  const { user, isOwner, logout } = useAuth()
   const navigate = useNavigate()
+  if (!user) return null
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className="ml-auto flex items-center gap-2.5 rounded-full p-1 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 sm:pl-3"
+        aria-label="Account menu"
+      >
+        <span className="hidden text-sm font-medium text-navy sm:inline">{user.name}</span>
+        <span className="grid size-9 place-items-center rounded-full bg-steel text-sm font-semibold text-white" aria-hidden>
+          {initials(user.name)}
+        </span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={8} className="w-72 p-1.5">
+        <div className="flex items-center gap-3 px-2 py-2.5">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-steel font-semibold text-white" aria-hidden>
+            {initials(user.name)}
+          </span>
+          <div className="min-w-0 leading-tight">
+            <p className="truncate font-medium text-navy">{user.name}</p>
+            <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+            <span className="mt-1 inline-block rounded-full bg-copper/15 px-2 py-0.5 text-[11px] font-medium text-reserved">
+              {isOwner ? 'Owner' : 'Building manager'}
+            </span>
+          </div>
+        </div>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{isOwner ? 'Access' : 'Your buildings'}</DropdownMenuLabel>
+          {isOwner ? (
+            <DropdownMenuItem onClick={() => navigate('/buildings')}>
+              <Building2 /> All {user.buildings.length} buildings
+            </DropdownMenuItem>
+          ) : user.buildings.length ? user.buildings.map((b) => (
+            <DropdownMenuItem key={b.id} onClick={() => navigate(`/buildings/${b.id}`)}>
+              <Building2 /> <span className="font-medium">{b.code}</span>
+              <span className="truncate text-muted-foreground">{b.name}</span>
+            </DropdownMenuItem>
+          )) : <p className="px-1.5 py-1 text-sm text-muted-foreground">No buildings assigned</p>}
+        </DropdownMenuGroup>
+        {isOwner && (
+          <DropdownMenuItem onClick={() => navigate('/assignments')}>
+            <Shuffle /> Managers & buildings
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem onClick={() => navigate('/activity')}>
+          <Activity /> Activity log
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onClick={async () => { await logout(); navigate('/login') }}>
+          <LogOut /> Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function TopBar({ onMenu, menuLabel }: { onMenu: () => void; menuLabel: string }) {
+  const { user } = useAuth()
   const current = useCurrentPage()
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-white/95 px-4 backdrop-blur sm:px-6">
@@ -143,21 +201,7 @@ function TopBar({ onMenu, menuLabel }: { onMenu: () => void; menuLabel: string }
           </NavLink>
         </nav>
       ) : <span className="font-semibold text-navy">Waha Residences</span>}
-      {user && (
-        <div className="ml-auto flex items-center gap-3">
-          <div className="hidden text-right leading-tight sm:block">
-            <p className="text-sm font-medium text-navy">{user.name}</p>
-            <p className="text-xs text-muted-foreground">{roleLine(user)}</p>
-          </div>
-          <div className="grid size-9 place-items-center rounded-full bg-steel text-sm font-semibold text-white" aria-hidden>
-            {initials(user.name)}
-          </div>
-          <Button variant="ghost" size="icon-sm" aria-label="Sign out" title="Sign out" className="text-muted-foreground"
-            onClick={async () => { await logout(); navigate('/login') }}>
-            <LogOut />
-          </Button>
-        </div>
-      )}
+      {user && <UserMenu />}
     </header>
   )
 }
