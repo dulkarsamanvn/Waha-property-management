@@ -5,10 +5,12 @@ Run: python manage.py test core
 
 from django.conf import settings
 from django.core.cache import cache
+from django.test import SimpleTestCase
 from rest_framework.test import APIClient, APITestCase
 
 from accounts.models import User
 from audit.models import AuditLog
+from core.metrics import health_score
 from properties.models import Building
 
 PASSWORD = "Test@12345"
@@ -141,3 +143,23 @@ class AccessControlTests(APITestCase):
         self.login("owner@test.io")
         res = self.client.patch(f"/api/assignments/{self.bld_a.id}/", {"manager": self.owner.id}, format="json")
         self.assertEqual(res.status_code, 400)
+
+
+class HealthScoreTests(SimpleTestCase):
+    """The score must separate a sound building from one with arrears or empty rooms."""
+
+    def test_full_marks_at_targets(self):
+        self.assertEqual(health_score(0.95, 1.0, 0.0), 100)
+        self.assertEqual(health_score(1.0, 1.0, 0.0), 100)  # capped above target
+
+    def test_zero_at_floors(self):
+        self.assertEqual(health_score(0.50, 0.70, 1.0), 0)
+        self.assertEqual(health_score(0.30, 0.40, 2.0), 0)  # clamped below floor
+
+    def test_bands_match_demo_buildings(self):
+        healthy = health_score(0.89, 0.977, 0.08)        # WR-01-like
+        arrears = health_score(0.936, 0.819, 0.08)       # WR-04: full but 82% collected
+        empty = health_score(0.62, 0.964, 0.08)          # WR-07: 62% occupied
+        self.assertGreaterEqual(healthy, 80)             # green
+        self.assertTrue(60 <= arrears < 80, arrears)     # amber
+        self.assertLess(empty, 60)                       # red

@@ -135,8 +135,22 @@ def collection_rate(outstanding, due_recent) -> float:
     return max(0.0, 1 - float(outstanding / due_recent))
 
 
+# Health score scales: a part scores 0 at or below its floor and full marks at its target.
+# Raw percentages would barely move (82% collected would still score 82/100 on that part),
+# so a building with serious arrears could look green.
+OCCUPANCY_FLOOR, OCCUPANCY_TARGET = 0.50, 0.95
+COLLECTION_FLOOR, COLLECTION_TARGET = 0.70, 1.00
+
+
+def _scaled(value: float, floor: float, target: float) -> float:
+    return min(max((value - floor) / (target - floor), 0.0), 1.0)
+
+
 def health_score(occupancy: float, collection: float, expense_ratio: float) -> int:
-    return round(100 * (0.50 * occupancy + 0.35 * collection + 0.15 * (1 - min(max(expense_ratio, 0), 1))))
+    """0-100: 50% occupancy + 35% collection + 15% (1 - expenses / expected income). Red < 60, amber < 80."""
+    return round(100 * (0.50 * _scaled(occupancy, OCCUPANCY_FLOOR, OCCUPANCY_TARGET)
+                        + 0.35 * _scaled(collection, COLLECTION_FLOOR, COLLECTION_TARGET)
+                        + 0.15 * (1 - min(max(expense_ratio, 0), 1))))
 
 
 def building_stats(buildings_qs, today) -> list[dict]:
