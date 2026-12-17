@@ -12,6 +12,7 @@ from django.db.models.functions import TruncMonth
 
 from audit.models import AuditLog
 from operations.models import Expense, MaintenanceRequest, ReviewRequest
+from properties.history import credited_this_month
 from properties.models import Building
 from tenancy.billing import add_months
 from tenancy.models import Agreement, Payment, RentCharge
@@ -159,8 +160,12 @@ def alerts(user, today, stats=None):
 
 
 # ------------------------------------------------------------------- dashboard
-def managers_performance(stats):
-    """Owner view: figures grouped by the manager responsible for each building."""
+def managers_performance(stats, today):
+    """
+    Owner view: figures grouped by the manager responsible for each building now. `credited_this_month` instead
+    credits each payment this month to whoever managed the building on its payment date (assignment history).
+    """
+    credited = credited_this_month(today)
     groups = defaultdict(list)
     for s in stats:
         groups[(s["manager"], s["manager_name"] or "Unassigned")].append(s)
@@ -174,6 +179,7 @@ def managers_performance(stats):
             "collected_this_month": k["collected_this_month"], "expenses_this_month": k["expenses_this_month"],
             "operating_profit": k["operating_profit"], "open_maintenance": k["open_maintenance"],
             "avg_health_score": round(sum(s["health_score"] for s in items) / len(items)),
+            "credited_this_month": credited.get(manager_id, 0.0),
         })
     return sorted(rows, key=lambda r: r["manager_name"])
 
@@ -190,7 +196,7 @@ def dashboard(user, today):
         "as_of": today,
         "kpis": portfolio_kpis(stats),
         "buildings": stats,
-        "managers": managers_performance(stats) if user.is_owner else [],
+        "managers": managers_performance(stats, today) if user.is_owner else [],
         "trend": monthly_trend(user, today=today),
         "alerts": alert_data["items"],
         "alert_counts": {

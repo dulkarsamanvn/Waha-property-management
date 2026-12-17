@@ -1,11 +1,34 @@
-"""Owner actions on the portfolio: adding a building with its rooms."""
+"""Owner actions on the portfolio: buildings, their rooms, and who manages them."""
 
 from django.db import transaction
+from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from audit.services import log_action
 
-from .models import Building, Room
+from .models import Building, BuildingAssignment, Room
+
+
+@transaction.atomic
+def set_manager(*, user, building, manager, log=True) -> bool:
+    """
+    The only way a building changes manager: closes the open assignment period, opens the next one, and logs
+    BUILDING_REASSIGNED. Returns False (and records nothing) when the manager is unchanged.
+    """
+    building = Building.objects.select_for_update().get(pk=building.pk)
+    old = building.manager
+    if old == manager:
+        return False
+    now = timezone.now()
+    BuildingAssignment.objects.filter(building=building, ended_at__isnull=True).update(ended_at=now)
+    BuildingAssignment.objects.create(building=building, manager=manager, started_at=now, assigned_by=user)
+    building.manager = manager
+    building.save(update_fields=["manager"])
+    if log:
+        log_action(user, "BUILDING_REASSIGNED", "Building", building.pk, building=building, code=building.code,
+                   from_manager=old.get_full_name() if old else None,
+                   to_manager=manager.get_full_name() if manager else None)
+    return True
 
 
 @transaction.atomic
@@ -26,6 +49,7 @@ def create_building(*, user, code, name, area, manager, floors, layout) -> Build
                 rooms.append(Room(building=building, number=f"{floor:02d}{unit:02d}", floor=floor,
                                   room_type=room_type, monthly_rent=rent, status=Room.Status.AVAILABLE))
     Room.objects.bulk_create(rooms, batch_size=1000)
+    BuildingAssignment.objects.create(building=building, manager=manager, started_at=timezone.now(), assigned_by=user)
     log_action(user, "BUILDING_CREATED", "Building", building.pk, building=building,
                code=code, name=name, rooms=len(rooms),
                to_manager=manager.get_full_name() if manager else None)
@@ -65,9 +89,9 @@ def deactivate_building(*, user, building_id) -> Building:
         raise ValidationError({"detail": f"{building.code} has {open_jobs} open maintenance request"
                                          f"{'s' if open_jobs != 1 else ''}. Complete them first."})
     old_manager = building.manager
+    set_manager(user=user, building=building, manager=None, log=False)  # logged below as part of the deactivation
     building.is_active = False
-    building.manager = None
-    building.save(update_fields=["is_active", "manager"])
+    building.save(update_fields=["is_active"])
     log_action(user, "BUILDING_DEACTIVATED", "Building", building.pk, building=building, code=building.code,
                name=building.name, from_manager=old_manager.get_full_name() if old_manager else None)
     return building

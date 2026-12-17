@@ -28,7 +28,7 @@ from django.utils import timezone
 from faker import Faker
 
 from operations.models import Expense, MaintenanceRequest, ReviewRequest
-from properties.models import Building, Room
+from properties.models import Building, BuildingAssignment, Room
 from tenancy.billing import add_months, charge_schedule
 from tenancy.models import Agreement, Payment, RentCharge, Tenant
 
@@ -118,7 +118,7 @@ class Command(BaseCommand):
         tables = [
             "audit_auditlog", "operations_expense", "operations_maintenancerequest",
             "operations_reviewrequest", "tenancy_payment", "tenancy_rentcharge", "tenancy_agreement", "tenancy_tenant",
-            "properties_room", "properties_building",
+            "properties_buildingassignment", "properties_room", "properties_building",
         ]
         with connection.cursor() as cur:
             cur.execute(f"TRUNCATE {', '.join(tables)} RESTART IDENTITY CASCADE")
@@ -141,7 +141,12 @@ class Command(BaseCommand):
         for code, name, area, m in BUILDINGS:
             buildings.append(Building(code=code, name=name, area=area, manager=managers[m],
                                       floors=random.randint(15, 20)))
-        return Building.objects.bulk_create(buildings)
+        buildings = Building.objects.bulk_create(buildings)
+        # one open period per building, from before the first lease: all seeded payments credit the current manager
+        since = timezone.make_aware(datetime.combine(self.today - timedelta(days=400), dtime.min))
+        BuildingAssignment.objects.bulk_create([BuildingAssignment(building=b, manager=b.manager, started_at=since)
+                                                for b in buildings])
+        return buildings
 
     # --------------------------------------------------------------- building
     def populate_building(self, b: Building):

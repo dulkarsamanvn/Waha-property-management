@@ -15,7 +15,7 @@ from operations.models import MaintenanceRequest
 from tenancy.models import Agreement
 from tenancy.serializers import AgreementSerializer, PaymentSerializer, RentChargeSerializer, TenantSerializer
 
-from . import services
+from . import history, services
 from .models import Building, Room
 from .serializers import CreateBuildingSerializer, RoomListSerializer, UpdateBuildingSerializer
 
@@ -29,6 +29,7 @@ class BuildingViewSet(BuildingScopedMixin, viewsets.ReadOnlyModelViewSet):
     POST /api/buildings/{id}/deactivate/  owner only; refused while tenants or open maintenance remain
     POST /api/buildings/{id}/activate/    owner only
     GET  /api/buildings/?status=inactive  owner only: deactivated buildings
+    GET  /api/buildings/{id}/assignments/ owner only: manager history, payments credited to each period
     """
 
     building_lookup = "id"
@@ -36,7 +37,7 @@ class BuildingViewSet(BuildingScopedMixin, viewsets.ReadOnlyModelViewSet):
     queryset = Building.objects.order_by("code")
 
     def get_permissions(self):
-        if self.action in ("create", "partial_update", "update", "deactivate", "activate"):
+        if self.action in ("create", "partial_update", "update", "deactivate", "activate", "assignments"):
             return [IsOwner()]
         return super().get_permissions()
 
@@ -65,6 +66,12 @@ class BuildingViewSet(BuildingScopedMixin, viewsets.ReadOnlyModelViewSet):
     def activate(self, request, pk=None):
         building = services.activate_building(user=request.user, building_id=self._building_pk(pk))
         return Response(building_stats(Building.objects.filter(pk=building.pk), today())[0])
+
+    @action(detail=True, methods=["get"])
+    def assignments(self, request, pk=None):
+        building = self.get_object()
+        periods = history.with_credit(history.periods_qs().filter(building=building))
+        return Response([history.serialize_period(p, today()) for p in periods])
 
     @staticmethod
     def _building_pk(pk):

@@ -2,6 +2,7 @@ from django.conf import settings
 from django.contrib.auth.models import update_last_login
 from django.db import transaction
 from django.middleware.csrf import rotate_token
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from rest_framework import mixins, viewsets
@@ -19,6 +20,8 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from audit.services import log_action
 from core.permissions import IsOwner
 from properties.models import Building
+from properties import history
+from properties.services import set_manager
 
 from .cookies import clear_auth_cookies, set_auth_cookies
 from .models import User
@@ -134,6 +137,7 @@ class ManagerViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
     PATCH /api/managers/{id}/              {first_name?, last_name?, email?, password?}
     POST  /api/managers/{id}/deactivate/   {reassign_to: id | null}; signs the manager out everywhere
     POST  /api/managers/{id}/activate/
+    GET   /api/managers/{id}/history/      buildings managed over time, payments credited to each period
     """
 
     permission_classes = [IsOwner]
@@ -202,6 +206,21 @@ class ManagerViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
                    buildings=[b.code for b in buildings], to_manager=successor.get_full_name() if successor else None)
         return Response(ManagerSerializer(self.get_queryset().get(pk=manager.pk)).data)
 
+    @action(detail=True, methods=["get"])
+    def history(self, request, pk=None):
+        manager = self.get_object()
+        today = timezone.localdate()
+        periods = [history.serialize_period(p, today)
+                   for p in history.with_credit(history.periods_qs().filter(manager=manager))]
+        return Response({
+            "manager": manager.id,
+            "manager_name": manager.get_full_name(),
+            "total_collected": sum(p["collected"] for p in periods),
+            "total_payments": sum(p["payments"] for p in periods),
+            "credited_this_month": history.credited_this_month(today).get(manager.id, 0.0),
+            "periods": periods,
+        })
+
     @action(detail=True, methods=["post"])
     @transaction.atomic
     def activate(self, request, pk=None):
@@ -215,12 +234,7 @@ class ManagerViewSet(mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
 
 
 def _reassign(user, building, manager):
-    old = building.manager
-    building.manager = manager
-    building.save(update_fields=["manager"])
-    log_action(user, "BUILDING_REASSIGNED", "Building", building.pk, building=building, code=building.code,
-               from_manager=old.get_full_name() if old else None,
-               to_manager=manager.get_full_name() if manager else None)
+    set_manager(user=user, building=building, manager=manager)
 
 
 def _end_sessions(user):
@@ -242,14 +256,8 @@ class AssignmentViewSet(mixins.ListModelMixin, mixins.UpdateModelMixin, viewsets
     queryset = Building.objects.filter(is_active=True).select_related("manager").order_by("code")
     http_method_names = ["get", "patch", "head", "options"]
 
-    @transaction.atomic
     def perform_update(self, serializer):
-        old = serializer.instance.manager
-        building = serializer.save()
-        new = building.manager
-        log_action(
-            self.request.user, "BUILDING_REASSIGNED", "Building", building.pk, building=building,
-            code=building.code,
-            from_manager=old.get_full_name() if old else None,
-            to_manager=new.get_full_name() if new else None,
-        )
+        # through set_manager, so the assignment history gets a new period
+        manager = serializer.validated_data.get("manager", serializer.instance.manager)
+        set_manager(user=self.request.user, building=serializer.instance, manager=manager)
+        serializer.instance.refresh_from_db()

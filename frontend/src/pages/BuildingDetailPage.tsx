@@ -1,14 +1,17 @@
-import { ArrowLeft, Search, Wrench } from 'lucide-react'
+import { ArrowLeft, MoreHorizontal, Pencil, Power, Search, UserCog, Wrench } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { useAuth } from '@/auth/AuthProvider'
 import { RefreshButton,
   ErrorState, HealthBadge, LinkButton, LoadingBlock, Pager, Panel, ROOM_STATUS_ORDER, Stat, roomStatusClass,
 } from '@/components/common'
+import { BuildingHistoryPanel } from '@/components/AssignmentHistory'
+import { type BuildingBasics, DeactivateBuildingDialog, EditBuildingDialog } from '@/components/adminDialogs'
 import { NewMaintenanceDialog } from '@/components/dialogs'
 import { RoomPanel } from '@/components/RoomPanel'
 import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { money, pct } from '@/lib/format'
 import { useGet } from '@/lib/queries'
@@ -21,7 +24,10 @@ const STATUS_LABEL: Record<string, string> = {
 
 export function BuildingDetailPage() {
   const { id } = useParams()
-  const { user } = useAuth()
+  const { user, isOwner } = useAuth()
+  const navigate = useNavigate()
+  const [editing, setEditing] = useState<BuildingBasics | null>(null)
+  const [deactivating, setDeactivating] = useState<BuildingBasics | null>(null)
   const [params, setParams] = useSearchParams()
   const floor = params.get('floor') ?? ''
   const status = params.get('status') ?? ''
@@ -70,6 +76,12 @@ export function BuildingDetailPage() {
         </Link>
       </div>
 
+      {isOwner && <>
+        <EditBuildingDialog building={editing} onClose={() => setEditing(null)} />
+        <DeactivateBuildingDialog building={deactivating} onClose={() => setDeactivating(null)}
+          onDeactivated={() => navigate('/buildings', { replace: true })} />
+      </>}
+
       {/* header + stats strip */}
       <div className="mb-6 rounded-xl border bg-card p-5 shadow-xs">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -86,6 +98,19 @@ export function BuildingDetailPage() {
             <Button variant="outline" onClick={() => setMaintOpen(true)}><Wrench /> Maintenance request</Button>
             <LinkButton to={`/payments?tab=overdue&building=${b.id}`} variant="outline">Overdue tenants</LinkButton>
             <LinkButton to={`/onboarding?building=${b.id}`}>New tenant</LinkButton>
+            {isOwner && (
+              <DropdownMenu>
+                <DropdownMenuTrigger render={<Button variant="outline" size="icon" aria-label={`More actions for ${b.code}`} />}>
+                  <MoreHorizontal />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-52 p-1">
+                  <DropdownMenuItem className="py-1.5" onClick={() => setEditing(b)}><Pencil /> Edit building</DropdownMenuItem>
+                  <DropdownMenuItem className="py-1.5" onClick={() => navigate('/assignments')}><UserCog /> Change manager</DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem variant="destructive" className="py-1.5" onClick={() => setDeactivating(b)}><Power /> Deactivate building</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
           </div>
         </div>
         <div className="mt-5 grid grid-cols-2 gap-4 border-t pt-4 sm:grid-cols-3 lg:grid-cols-6">
@@ -149,6 +174,8 @@ export function BuildingDetailPage() {
           )}
         </div>
       </Panel>
+
+      {isOwner && <BuildingHistoryPanel buildingId={b.id} />}
 
       <RoomPanel roomId={roomId} onClose={() => update({ room: null, page: String(page) })} />
       <NewMaintenanceDialog open={maintOpen} onOpenChange={setMaintOpen}

@@ -1,4 +1,4 @@
-import { Building2, MoreHorizontal, Pencil, Power, RotateCcw, UserPlus } from 'lucide-react'
+import { Building2, History, MoreHorizontal, Pencil, Power, RotateCcw, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
@@ -6,6 +6,7 @@ import {
   AddBuildingDialog, AddManagerDialog, type BuildingBasics, DeactivateBuildingDialog, DeactivateManagerDialog,
   EditBuildingDialog, EditManagerDialog, type ManagerRow,
 } from '@/components/adminDialogs'
+import { ManagerHistoryDialog } from '@/components/AssignmentHistory'
 import { ErrorState, LoadingBlock, NativeSelect, PageHeader, Panel, Pill } from '@/components/common'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -16,7 +17,12 @@ import { useGet, useWrite } from '@/lib/queries'
 interface Assignment { id: number; code: string; name: string; area: string; manager: number | null; manager_name: string | null }
 interface InactiveBuilding { id: number; code: string; name: string; area: string; floors: number; total_rooms: number }
 
-function RowMenu({ label, onEdit, onDeactivate }: { label: string; onEdit: () => void; onDeactivate: () => void }) {
+function RowMenu({ label, onEdit, onDeactivate, onHistory }: {
+  label: string
+  onEdit: () => void
+  onDeactivate: () => void
+  onHistory?: () => void
+}) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={`Actions for ${label}`} />}>
@@ -24,6 +30,7 @@ function RowMenu({ label, onEdit, onDeactivate }: { label: string; onEdit: () =>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44 p-1">
         <DropdownMenuItem onClick={onEdit} className="py-1.5"><Pencil /> Edit</DropdownMenuItem>
+        {onHistory && <DropdownMenuItem onClick={onHistory} className="py-1.5"><History /> View history</DropdownMenuItem>}
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={onDeactivate} className="py-1.5"><Power /> Deactivate</DropdownMenuItem>
       </DropdownMenuContent>
@@ -43,6 +50,7 @@ export function AssignmentsPage() {
   const [offBuilding, setOffBuilding] = useState<BuildingBasics | null>(null)
   const [editManager, setEditManager] = useState<ManagerRow | null>(null)
   const [offManager, setOffManager] = useState<ManagerRow | null>(null)
+  const [historyOf, setHistoryOf] = useState<{ id: number; name: string } | null>(null)
 
   const save = useWrite<{ id: number; manager: number }, Assignment>('patch', (b) => `/assignments/${b.id}/`, {
     success: (r) => `${r.code} is now managed by ${r.manager_name}`,
@@ -70,6 +78,7 @@ export function AssignmentsPage() {
       <EditBuildingDialog building={editBuilding} onClose={() => setEditBuilding(null)} />
       <DeactivateBuildingDialog building={offBuilding} onClose={() => setOffBuilding(null)} />
       <EditManagerDialog manager={editManager} onClose={() => setEditManager(null)} />
+      <ManagerHistoryDialog manager={historyOf} onClose={() => setHistoryOf(null)} />
       <DeactivateManagerDialog manager={offManager} managers={managers.data ?? []} onClose={() => setOffManager(null)} />
 
       {!assignments.data || !managers.data ? <LoadingBlock /> : (
@@ -133,7 +142,7 @@ export function AssignmentsPage() {
                             : <span className="text-xs text-muted-foreground">No buildings</span>}
                         </div>
                       </div>
-                      <RowMenu label={m.name} onEdit={() => setEditManager(m)} onDeactivate={() => setOffManager(m)} />
+                      <RowMenu label={m.name} onEdit={() => setEditManager(m)} onDeactivate={() => setOffManager(m)} onHistory={() => setHistoryOf(m)} />
                     </li>
                   ))}
                 </ul>
@@ -165,6 +174,7 @@ export function AssignmentsPage() {
                       <p className="text-xs text-muted-foreground">Manager · {m.email}</p>
                     </div>
                     <Pill className="bg-muted text-muted-foreground">Deactivated</Pill>
+                    <Button size="sm" variant="ghost" onClick={() => setHistoryOf(m)}><History /> History</Button>
                     <Button size="sm" variant="outline" disabled={reactivateManager.isPending} onClick={() => reactivateManager.mutate({ id: m.id })}>
                       <RotateCcw /> Reactivate
                     </Button>

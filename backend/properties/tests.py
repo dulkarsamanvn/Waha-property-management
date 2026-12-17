@@ -1,15 +1,22 @@
 """Owner administration: adding buildings (with generated rooms) and managers."""
 
+from datetime import date, datetime, time
 from decimal import Decimal
 
 from django.contrib.auth import authenticate
+from django.utils import timezone
 from rest_framework.test import APIClient, APITestCase
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from accounts.models import User
 from audit.models import AuditLog
-from properties.models import Building, Room
+from properties.models import Building, BuildingAssignment, Room
+
+
+def at(day):
+    return timezone.make_aware(datetime.combine(day, time.min))
+
 
 LAYOUT = {
     "code": "wr-10", "name": "Waha Test Tower", "area": "Al Barsha", "floors": 3,
@@ -187,3 +194,94 @@ class EditDeactivateTests(APITestCase):
         self.assertIsNone(self.bld.manager)
         self.client.force_authenticate(self.mgr2)
         self.assertEqual(self.client.post(f"/api/managers/{self.mgr.id}/activate/").status_code, 403)   # owner only
+
+
+class AssignmentHistoryTests(APITestCase):
+    """A manages, is replaced by B, payments happen, then A is reactivated and gets the building back."""
+
+    @classmethod
+    def setUpTestData(cls):
+        from tenancy.models import Agreement, Tenant
+        cls.owner = User.objects.create_user("o@t.io", "o@t.io", "x", role="OWNER")
+        cls.a = User.objects.create_user("a@t.io", "a@t.io", "x", role="MANAGER", first_name="Amal", last_name="A")
+        cls.b = User.objects.create_user("b@t.io", "b@t.io", "x", role="MANAGER", first_name="Badr", last_name="B")
+        cls.bld = Building.objects.create(code="H-01", name="History", area="X", manager=cls.a)
+        BuildingAssignment.objects.create(building=cls.bld, manager=cls.a, started_at=at(date(2026, 1, 1)))
+        room = Room.objects.create(building=cls.bld, number="0101", floor=1, room_type="STUDIO",
+                                   monthly_rent=Decimal("3000"), status="OCCUPIED")
+        tenant = Tenant.objects.create(full_name="T One", phone="+971500000009", id_number="784-1")
+        cls.ag = Agreement.objects.create(tenant=tenant, room=room, start_date="2026-01-01", end_date="2026-12-31",
+                                          rent_amount=Decimal("3000"), frequency="MONTHLY", deposit=Decimal("0"))
+
+    def setUp(self):
+        self.client.force_authenticate(self.owner)
+
+    def pay(self, day, amount, by):
+        from tenancy.models import Payment
+        Payment.objects.create(agreement=self.ag, amount=Decimal(amount), paid_on=day, method="CASH", recorded_by=by)
+
+    def move_switch(self, period_before, day):
+        """Pretend the last switch happened on `day` (the API stamps it with the current time)."""
+        BuildingAssignment.objects.filter(pk=period_before.pk).update(ended_at=at(day))
+        BuildingAssignment.objects.filter(building=self.bld, started_at__gt=period_before.started_at,
+                                          ended_at__isnull=True).update(started_at=at(day))
+
+    def test_a_to_b_and_back_credits_each_payment_to_the_manager_on_the_day(self):
+        self.pay(date(2026, 3, 10), "3000", self.a)                       # A's tenure
+        first = BuildingAssignment.objects.get(building=self.bld)
+        # A deactivated, building handed to B
+        res = self.client.post(f"/api/managers/{self.a.id}/deactivate/", {"reassign_to": self.b.id}, format="json")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.move_switch(first, date(2026, 6, 1))
+        self.pay(date(2026, 6, 1), "1000", self.b)                        # switch day: incoming manager
+        self.pay(date(2026, 7, 5), "3000", self.b)                        # B's tenure
+        # A reactivated and given the building back
+        self.assertEqual(self.client.post(f"/api/managers/{self.a.id}/activate/").status_code, 200)
+        res = self.client.patch(f"/api/assignments/{self.bld.id}/", {"manager": self.a.id}, format="json")
+        self.assertEqual(res.status_code, 200, res.data)
+        second = BuildingAssignment.objects.get(building=self.bld, manager=self.b)
+        self.move_switch(second, date(2026, 9, 1))
+        self.pay(date(2026, 9, 15), "3000", self.a)                       # A again
+
+        periods = self.client.get(f"/api/buildings/{self.bld.id}/assignments/").data
+        self.assertEqual([(p["manager_name"], p["collected"], p["payments"], p["current"]) for p in periods], [
+            ("Amal A", 3000.0, 1, True),
+            ("Badr B", 4000.0, 2, False),
+            ("Amal A", 3000.0, 1, False),
+        ])
+        self.assertEqual(BuildingAssignment.objects.filter(building=self.bld, ended_at__isnull=True).count(), 1)
+        a_hist = self.client.get(f"/api/managers/{self.a.id}/history/").data
+        self.assertEqual((a_hist["total_collected"], a_hist["total_payments"], len(a_hist["periods"])), (6000.0, 2, 2))
+        b_hist = self.client.get(f"/api/managers/{self.b.id}/history/").data
+        self.assertEqual(b_hist["total_collected"], 4000.0)
+        # the building's own figures never depended on the manager
+        self.assertEqual(sum(p["collected"] for p in periods), 10000.0)
+
+    def test_dashboard_credits_this_month_by_tenure(self):
+        from core.dates import today
+        t = today()
+        first = BuildingAssignment.objects.get(building=self.bld)
+        self.pay(t.replace(day=1), "500", self.a)
+        self.client.patch(f"/api/assignments/{self.bld.id}/", {"manager": self.b.id}, format="json")
+        if t.day > 1:  # make the switch happen mid-month, after A's payment
+            self.move_switch(first, t)
+        self.pay(t, "700", self.b)
+        rows = {m["manager_name"]: m for m in self.client.get("/api/dashboard/").data["managers"]}
+        self.assertEqual(rows["Badr B"]["buildings"], ["H-01"])            # current responsibility
+        self.assertEqual(rows["Badr B"]["credited_this_month"], 700.0 if t.day > 1 else 1200.0)
+        self.assertEqual(rows.get("Amal A", {}).get("credited_this_month", 0.0), 0.0)  # A has no building now, no row
+
+    def test_history_is_owner_only_and_unchanged_reassign_adds_no_period(self):
+        self.client.patch(f"/api/assignments/{self.bld.id}/", {"manager": self.a.id}, format="json")  # same manager
+        self.assertEqual(BuildingAssignment.objects.filter(building=self.bld).count(), 1)
+        self.client.force_authenticate(self.a)
+        self.assertEqual(self.client.get(f"/api/buildings/{self.bld.id}/assignments/").status_code, 403)
+        self.assertEqual(self.client.get(f"/api/managers/{self.a.id}/history/").status_code, 403)
+
+    def test_new_and_deactivated_buildings_get_periods(self):
+        res = self.client.post("/api/buildings/", {**LAYOUT, "manager": self.b.id}, format="json")
+        b = Building.objects.get(pk=res.data["id"])
+        self.assertEqual(list(b.assignments.values_list("manager", flat=True)), [self.b.id])
+        self.client.post(f"/api/buildings/{b.id}/deactivate/")
+        rows = [(p.manager_id, p.ended_at is None) for p in b.assignments.order_by("started_at", "id")]
+        self.assertEqual(rows, [(self.b.id, False), (None, True)])

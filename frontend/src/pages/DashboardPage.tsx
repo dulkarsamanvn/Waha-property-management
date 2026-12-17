@@ -174,6 +174,7 @@ export function DashboardPage() {
                     <TableHead className="text-right">Occupancy</TableHead>
                     <TableHead className="text-right">Collection</TableHead>
                     <TableHead className="text-right">Outstanding</TableHead>
+                    <TableHead className="text-right" title="Payments this month, credited to whoever managed the building on the payment date">Collected this month*</TableHead>
                     <TableHead className="text-right">Open jobs</TableHead>
                     <TableHead className="pr-4 text-right">Avg health</TableHead>
                   </TableRow>
@@ -186,6 +187,7 @@ export function DashboardPage() {
                       <TableCell className="text-right tabular-nums">{pct(m.occupancy_rate)}</TableCell>
                       <TableCell className="text-right tabular-nums">{pct(m.collection_rate)}</TableCell>
                       <TableCell className="text-right tabular-nums">{money(m.outstanding)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{money(m.credited_this_month)}</TableCell>
                       <TableCell className="text-right tabular-nums">{m.open_maintenance}</TableCell>
                       <TableCell className="pr-4 text-right"><HealthBadge score={m.avg_health_score} /></TableCell>
                     </TableRow>
@@ -193,6 +195,9 @@ export function DashboardPage() {
                 </TableBody>
               </Table>
             </div>
+            <p className="border-t px-4 py-2.5 text-xs text-muted-foreground">
+              * Credited by tenure: each payment counts for whoever managed the building on the payment date. Other figures are for the buildings each manager runs now.
+            </p>
           </Panel>
         )}
 

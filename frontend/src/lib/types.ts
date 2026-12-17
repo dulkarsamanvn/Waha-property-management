@@ -257,6 +257,7 @@ export interface ManagerRow {
   operating_profit: number
   open_maintenance: number
   avg_health_score: number
+  credited_this_month: number // payments this month, credited to whoever managed the building that day
 }
 
 export interface ActivityItem {

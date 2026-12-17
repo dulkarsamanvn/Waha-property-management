@@ -307,12 +307,16 @@ export function EditBuildingDialog({ building, onClose }: { building: BuildingBa
 
 // ---------------------------------------------------------- deactivate building
 /** Owner only. The server refuses while the building still has active agreements or open maintenance. */
-export function DeactivateBuildingDialog({ building, onClose }: { building: BuildingBasics | null; onClose: () => void }) {
+export function DeactivateBuildingDialog({ building, onClose, onDeactivated }: {
+  building: BuildingBasics | null
+  onClose: () => void
+  onDeactivated?: () => void
+}) {
   const [problem, setProblem] = useState<string | null>(null)
   useEffect(() => { if (building) setProblem(null) }, [building])
   const write = useWrite<object, { code: string }>('post', () => `/buildings/${building?.id}/deactivate/`, {
     success: (b) => `${b.code} deactivated`,
-    onSuccess: onClose,
+    onSuccess: () => { onClose(); onDeactivated?.() },
   })
   return (
     <Dialog open={!!building} onOpenChange={(o) => !o && onClose()}>
