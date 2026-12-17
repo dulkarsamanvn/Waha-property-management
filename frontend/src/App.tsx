@@ -1,26 +1,28 @@
 import { Loader2 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { lazy, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 
 import { useAuth } from '@/auth/AuthProvider'
 import { AppLayout } from '@/components/AppLayout'
-import { ActivityPage } from '@/pages/ActivityPage'
-import { AgreementDetailPage } from '@/pages/AgreementDetailPage'
-import { AgreementsPage } from '@/pages/AgreementsPage'
-import { AssignmentsPage } from '@/pages/AssignmentsPage'
-import { BuildingDetailPage } from '@/pages/BuildingDetailPage'
-import { BuildingsPage } from '@/pages/BuildingsPage'
-import { DashboardPage } from '@/pages/DashboardPage'
-import { ExpensesPage } from '@/pages/ExpensesPage'
-import { FinancePage } from '@/pages/FinancePage'
 import { LoginPage } from '@/pages/LoginPage'
-import { MaintenancePage } from '@/pages/MaintenancePage'
-import { OnboardingPage } from '@/pages/OnboardingPage'
-import { PaymentsPage } from '@/pages/PaymentsPage'
-import { ReportsPage } from '@/pages/ReportsPage'
-import { ReviewsPage } from '@/pages/ReviewsPage'
-import { TenantDetailPage } from '@/pages/TenantDetailPage'
-import { TenantsPage } from '@/pages/TenantsPage'
+
+// each page is its own chunk, downloaded the first time it is opened
+const ActivityPage = lazy(() => import('@/pages/ActivityPage').then((m) => ({ default: m.ActivityPage })))
+const AgreementDetailPage = lazy(() => import('@/pages/AgreementDetailPage').then((m) => ({ default: m.AgreementDetailPage })))
+const AgreementsPage = lazy(() => import('@/pages/AgreementsPage').then((m) => ({ default: m.AgreementsPage })))
+const AssignmentsPage = lazy(() => import('@/pages/AssignmentsPage').then((m) => ({ default: m.AssignmentsPage })))
+const BuildingDetailPage = lazy(() => import('@/pages/BuildingDetailPage').then((m) => ({ default: m.BuildingDetailPage })))
+const BuildingsPage = lazy(() => import('@/pages/BuildingsPage').then((m) => ({ default: m.BuildingsPage })))
+const DashboardPage = lazy(() => import('@/pages/DashboardPage').then((m) => ({ default: m.DashboardPage })))
+const ExpensesPage = lazy(() => import('@/pages/ExpensesPage').then((m) => ({ default: m.ExpensesPage })))
+const FinancePage = lazy(() => import('@/pages/FinancePage').then((m) => ({ default: m.FinancePage })))
+const MaintenancePage = lazy(() => import('@/pages/MaintenancePage').then((m) => ({ default: m.MaintenancePage })))
+const OnboardingPage = lazy(() => import('@/pages/OnboardingPage').then((m) => ({ default: m.OnboardingPage })))
+const PaymentsPage = lazy(() => import('@/pages/PaymentsPage').then((m) => ({ default: m.PaymentsPage })))
+const ReportsPage = lazy(() => import('@/pages/ReportsPage').then((m) => ({ default: m.ReportsPage })))
+const ReviewsPage = lazy(() => import('@/pages/ReviewsPage').then((m) => ({ default: m.ReviewsPage })))
+const TenantDetailPage = lazy(() => import('@/pages/TenantDetailPage').then((m) => ({ default: m.TenantDetailPage })))
+const TenantsPage = lazy(() => import('@/pages/TenantsPage').then((m) => ({ default: m.TenantsPage })))
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, isLoading } = useAuth()

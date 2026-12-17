@@ -2,10 +2,11 @@ import {
   Activity, BarChart3, Bell, Building2, ClipboardCheck, FileText, LayoutDashboard, LogOut, Menu, Receipt,
   UserPlus, Users, Wallet, Wrench, Shuffle,
 } from 'lucide-react'
-import { useState, type ComponentType } from 'react'
+import { Suspense, useState, type ComponentType } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '@/auth/AuthProvider'
+import { LoadingBlock } from '@/components/common'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
 import { cn } from '@/lib/utils'
@@ -157,7 +158,9 @@ export function AppLayout() {
 
       <main className="lg:pl-64">
         <div className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          <Outlet />
+          <Suspense fallback={<LoadingBlock rows={8} />}>
+            <Outlet />
+          </Suspense>
         </div>
       </main>
     </div>
