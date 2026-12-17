@@ -120,9 +120,11 @@ REST_FRAMEWORK = {
         "rest_framework.filters.SearchFilter",
         "rest_framework.filters.OrderingFilter",
     ],
-    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "DEFAULT_PAGINATION_CLASS": "core.pagination.StandardPagination",
     "PAGE_SIZE": 100,
     "DEFAULT_THROTTLE_RATES": {"login": "10/min"},
+    "COERCE_DECIMAL_TO_STRING": False,  # money as JSON numbers, not strings
+    "DATE_FORMAT": "%Y-%m-%d",
 }
 
 # JWT: both tokens live in httpOnly cookies set by the backend (JavaScript never sees them)

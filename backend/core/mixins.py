@@ -14,18 +14,22 @@ class BuildingScopedMixin:
     Set building_lookup to the ORM path from the model to Building:
     'building' for Room/Expense, 'room__building' for Agreement/MaintenanceRequest,
     'agreement__room__building' for Payment, 'id' for Building itself.
+    Override base_queryset() when the queryset needs per-request annotations.
     """
 
     building_lookup = "building"
 
+    def base_queryset(self):
+        """The full, unscoped queryset (defaults to the class `queryset`)."""
+        return super().get_queryset()
+
     def get_queryset(self):
-        return scope_queryset(super().get_queryset(), self.request.user, self.building_lookup)
+        return scope_queryset(self.base_queryset(), self.request.user, self.building_lookup)
 
     def get_object(self):
         # Look the object up WITHOUT the scope, then check access explicitly → 403 instead of 404.
-        unscoped = self.filter_queryset(super().get_queryset())
         lookup_url_kwarg = self.lookup_url_kwarg or self.lookup_field
-        obj = get_object_or_404(unscoped, **{self.lookup_field: self.kwargs[lookup_url_kwarg]})
+        obj = get_object_or_404(self.base_queryset(), **{self.lookup_field: self.kwargs[lookup_url_kwarg]})
         assert_building_access(self.request.user, self.building_id_of(obj))
         self.check_object_permissions(self.request, obj)
         return obj
