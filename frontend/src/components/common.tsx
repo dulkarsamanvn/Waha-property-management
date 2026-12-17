@@ -1,7 +1,6 @@
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ChevronLeft, ChevronRight, Inbox, Lock, RefreshCw } from 'lucide-react'
-import type { ReactNode, SelectHTMLAttributes } from 'react'
-import { forwardRef } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import { Button, buttonVariants } from '@/components/ui/button'
@@ -95,7 +94,7 @@ export const ACCENTS = {
 } as const
 export type Accent = keyof typeof ACCENTS
 
-export function KpiCard({ label, value, sub, to, tone = 'default', icon, accent = 'slate' }: {
+export function KpiCard({ label, value, sub, to, tone = 'default', icon, accent = 'slate', onClick, active = false }: {
   label: string
   value: ReactNode
   sub?: ReactNode
@@ -103,6 +102,9 @@ export function KpiCard({ label, value, sub, to, tone = 'default', icon, accent 
   tone?: 'default' | 'good' | 'warn' | 'bad'
   icon?: ReactNode
   accent?: Accent
+  /** makes the card a toggle button (e.g. a filter); `active` highlights it */
+  onClick?: () => void
+  active?: boolean
 }) {
   const toneClass = {
     default: 'text-foreground',
@@ -112,7 +114,8 @@ export function KpiCard({ label, value, sub, to, tone = 'default', icon, accent 
   }[tone]
   const a = ACCENTS[accent]
   const body = (
-    <div className={cn('h-full rounded-xl border p-4 transition', a.card, to && 'hover:-translate-y-0.5 hover:shadow-md')}>
+    <div className={cn('h-full rounded-xl border p-4 text-left transition', a.card, (to || onClick) && 'hover:-translate-y-0.5 hover:shadow-md',
+      active && 'ring-2 ring-primary ring-offset-2 ring-offset-background')}>
       <div className="flex items-center gap-2.5">
         {icon && <span className={cn('grid size-8 shrink-0 place-items-center rounded-lg [&_svg]:size-4', a.chip)}>{icon}</span>}
         <span className="text-sm font-medium leading-tight text-foreground">{label}</span>
@@ -121,6 +124,12 @@ export function KpiCard({ label, value, sub, to, tone = 'default', icon, accent 
       {sub && <div className="mt-2 text-xs text-muted-foreground">{sub}</div>}
     </div>
   )
+  if (onClick) {
+    return (
+      <button type="button" onClick={onClick} aria-pressed={active}
+        className="block h-full w-full rounded-xl focus-visible:outline-2 focus-visible:outline-ring">{body}</button>
+    )
+  }
   return to
     ? <Link to={to} className="block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-ring">{body}</Link>
     : body
@@ -276,22 +285,7 @@ export function Field({ label, error, hint, children, className, htmlFor }: {
   )
 }
 
-/** Native select styled like the inputs: accessible and mobile-friendly. */
-export const NativeSelect = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(
-  function NativeSelect({ className, children, ...props }, ref) {
-    return (
-      <select
-        ref={ref}
-        className={cn('h-10 rounded-lg border border-input bg-card px-3 text-sm text-foreground outline-none',
-          'focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive',
-          className)}
-        {...props}
-      >
-        {children}
-      </select>
-    )
-  },
-)
+export { NativeSelect } from '@/components/SearchSelect'
 
 export function Stat({ label, value, className }: { label: string; value: ReactNode; className?: string }) {
   return (

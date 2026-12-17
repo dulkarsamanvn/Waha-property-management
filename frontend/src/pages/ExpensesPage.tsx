@@ -1,23 +1,33 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Building2, CalendarDays, Loader2, Plus, UserRound } from 'lucide-react'
-import { useEffect } from 'react'
+import { Building2, CalendarDays, Loader2, Package, Plus, Receipt, ShieldCheck, Sparkles, UserRound, Users, Wrench, Zap } from 'lucide-react'
+import { useEffect, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import { useAuth } from '@/auth/AuthProvider'
-import { Field, LoadingBlock, NativeSelect, PageHeader, Panel, Pill } from '@/components/common'
+import { bindSelect } from '@/components/SearchSelect'
+import { Field, KpiCard, NativeSelect, PageHeader, Pill, type Accent } from '@/components/common'
 import { DataTable, IconText, type Column } from '@/components/DataTable'
 import { amountString, applyServerErrors } from '@/components/dialogs'
 import { BuildingSelect, FilterBar } from '@/components/filters'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { formatDate, isoDate, money, titleCase } from '@/lib/format'
+import { formatDate, isoDate, money, pct, titleCase } from '@/lib/format'
 import { useGet, useWrite } from '@/lib/queries'
 import type { Expense, Paginated } from '@/lib/types'
 import { useUrlParams } from '@/lib/useUrlParams'
 
 const CATEGORIES = ['MAINTENANCE', 'UTILITIES', 'CLEANING', 'SECURITY', 'SALARIES', 'OTHER'] as const
+
+const CATEGORY_STYLE: Record<(typeof CATEGORIES)[number], { accent: Accent; icon: ReactNode }> = {
+  UTILITIES: { accent: 'steel', icon: <Zap /> },
+  SECURITY: { accent: 'slate', icon: <ShieldCheck /> },
+  CLEANING: { accent: 'green', icon: <Sparkles /> },
+  MAINTENANCE: { accent: 'red', icon: <Wrench /> },
+  SALARIES: { accent: 'copper', icon: <Users /> },
+  OTHER: { accent: 'slate', icon: <Package /> },
+}
 
 const EXPENSE_COLUMNS: Column<Expense>[] = [
   { id: 'date', header: 'Date', cell: (x) => <IconText icon={<CalendarDays />}>{formatDate(x.date)}</IconText> },
@@ -53,7 +63,7 @@ export function ExpensesPage() {
 
   const list = useGet<Paginated<Expense>>('/expenses/', { month, building, category, page })
   const summary = useGet<Summary>('/expenses/summary/', { month, building })
-  const max = Math.max(...(summary.data?.by_category.map((c) => c.total) ?? [1]))
+  const monthLabel = new Date(`${month}-01`).toLocaleString('en-GB', { month: 'long', year: 'numeric' })
 
   return (
     <>
@@ -68,36 +78,30 @@ export function ExpensesPage() {
         </NativeSelect>
       </FilterBar>
 
-      <div className="grid gap-6 xl:grid-cols-[320px_1fr]">
-        <Panel title="By category" className="h-fit">
-          {!summary.data ? <LoadingBlock rows={4} /> : (
-            <>
-              <p className="text-xs text-muted-foreground">Total for the month</p>
-              <p className="mb-4 text-2xl font-semibold tabular-nums text-foreground">{money(summary.data.total)}</p>
-              <ul className="space-y-3">
-                {summary.data.by_category.map((c) => (
-                  <li key={c.category}>
-                    <button className="w-full text-left" onClick={() => set({ category: category === c.category ? '' : c.category })}>
-                      <div className="flex justify-between text-sm"><span className="text-foreground">{titleCase(c.category)}</span>
-                        <span className="tabular-nums">{money(c.total)}</span></div>
-                      <div className="mt-1 h-1.5 rounded-full bg-muted">
-                        <div className="h-1.5 rounded-full bg-steel" style={{ width: `${(c.total / max) * 100}%` }} />
-                      </div>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </Panel>
+      {/* totals per category for the month; click a card to filter the table */}
+      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
+        <KpiCard accent="copper" icon={<Receipt />} label="Total expenses" active={!category}
+          value={summary.data ? money(summary.data.total) : '…'}
+          sub={summary.data ? `${monthLabel} · all categories` : undefined}
+          onClick={() => set({ category: '' })} />
+        {CATEGORIES.map((c) => {
+          const total = summary.data?.by_category.find((x) => x.category === c)?.total ?? 0
+          const share = summary.data?.total ? (total / summary.data.total) * 100 : 0
+          return (
+            <KpiCard key={c} accent={CATEGORY_STYLE[c].accent} icon={CATEGORY_STYLE[c].icon} label={titleCase(c)}
+              active={category === c} value={summary.data ? money(total) : '…'}
+              sub={summary.data ? `${pct(share, 0)} of the month` : undefined}
+              onClick={() => set({ category: category === c ? '' : c })} />
+          )
+        })}
+      </div>
 
         <DataTable
           tableId="expenses" label="expenses" columns={EXPENSE_COLUMNS} rowKey={(x) => x.id}
-          title={`Expenses · ${new Date(`${month}-01`).toLocaleString('en-GB', { month: 'long', year: 'numeric' })}`}
+          title={`${category ? titleCase(category) : 'All'} expenses · ${monthLabel}`}
           data={list.data} error={list.error} isFetching={list.isFetching} onPage={(p) => set({ page: p }, false)}
           emptyTitle="No expenses" emptyDescription="Nothing recorded for this filter."
         />
-      </div>
 
       <AddExpenseDialog open={adding} onOpenChange={setAdding} />
     </>
@@ -129,12 +133,12 @@ function AddExpenseDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
           <DialogHeader><DialogTitle className="text-foreground">Add expense</DialogTitle></DialogHeader>
           <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
             <Field label="Building" error={e.building?.message} className="sm:col-span-2">
-              <NativeSelect className="w-full" {...form.register('building')}>
+              <NativeSelect className="w-full" {...bindSelect(form, 'building')}>
                 {user?.buildings.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}</option>)}
               </NativeSelect>
             </Field>
             <Field label="Category">
-              <NativeSelect className="w-full" {...form.register('category')}>
+              <NativeSelect className="w-full" {...bindSelect(form, 'category')}>
                 {CATEGORIES.map((c) => <option key={c} value={c}>{titleCase(c)}</option>)}
               </NativeSelect>
             </Field>

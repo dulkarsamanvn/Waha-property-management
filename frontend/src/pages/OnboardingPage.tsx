@@ -6,6 +6,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { z } from 'zod'
 
 import { useAuth } from '@/auth/AuthProvider'
+import { bindSelect } from '@/components/SearchSelect'
 import { Field, NativeSelect, PageHeader, Panel, Pill, StatusBadge } from '@/components/common'
 import { amountString, applyServerErrors } from '@/components/dialogs'
 import { Button } from '@/components/ui/button'
@@ -204,7 +205,7 @@ export function OnboardingPage() {
                   <Input type="date" aria-invalid={!!e.agreement?.end_date} {...form.register('agreement.end_date')} />
                 </Field>
                 <Field label="Payment frequency">
-                  <NativeSelect className="w-full" {...form.register('agreement.frequency')}>
+                  <NativeSelect className="w-full" {...bindSelect(form, 'agreement.frequency')}>
                     <option value="MONTHLY">Monthly</option><option value="QUARTERLY">Quarterly</option><option value="YEARLY">Yearly</option>
                   </NativeSelect>
                 </Field>
@@ -230,7 +231,7 @@ export function OnboardingPage() {
                       <Input inputMode="decimal" aria-invalid={!!e.payment?.amount} {...form.register('payment.amount')} />
                     </Field>
                     <Field label="Method">
-                      <NativeSelect className="w-full" {...form.register('payment.method')}>
+                      <NativeSelect className="w-full" {...bindSelect(form, 'payment.method')}>
                         <option value="BANK_TRANSFER">Bank transfer</option><option value="CASH">Cash</option>
                         <option value="CHEQUE">Cheque</option><option value="CARD">Card</option>
                       </NativeSelect>

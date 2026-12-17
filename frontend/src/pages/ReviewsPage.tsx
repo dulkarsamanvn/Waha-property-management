@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import { useAuth } from '@/auth/AuthProvider'
+import { bindSelect } from '@/components/SearchSelect'
 import { EmptyState, ErrorState, Field, LoadingBlock, NativeSelect, PageHeader, Pager, Panel, Pill, StatePill } from '@/components/common'
 import { applyServerErrors } from '@/components/dialogs'
 import { FilterBar, Tabs } from '@/components/filters'
@@ -142,12 +143,12 @@ function SubmitDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
           <DialogHeader><DialogTitle className="text-foreground">Submit for management review</DialogTitle></DialogHeader>
           <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
             <Field label="Building" error={e.building?.message}>
-              <NativeSelect className="w-full" {...form.register('building')}>
+              <NativeSelect className="w-full" {...bindSelect(form, 'building')}>
                 {user?.buildings.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}</option>)}
               </NativeSelect>
             </Field>
             <Field label="Type">
-              <NativeSelect className="w-full" {...form.register('kind')}>
+              <NativeSelect className="w-full" {...bindSelect(form, 'kind')}>
                 <option value="APPROVAL">Approval request</option><option value="REPORT">Report</option><option value="ISSUE">Issue / escalation</option>
               </NativeSelect>
             </Field>

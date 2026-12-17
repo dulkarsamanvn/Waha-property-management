@@ -5,6 +5,7 @@ import { useForm, type FieldValues, type Path, type UseFormReturn } from 'react-
 import { toast } from 'sonner'
 import { z } from 'zod'
 
+import { bindSelect } from '@/components/SearchSelect'
 import { Field, NativeSelect } from '@/components/common'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -103,7 +104,7 @@ export function RecordPaymentDialog({ open, onOpenChange, agreementId, tenantNam
           <Input type="date" max={isoDate()} aria-invalid={!!e.paid_on} {...form.register('paid_on')} />
         </Field>
         <Field label="Method" error={e.method?.message}>
-          <NativeSelect className="w-full" {...form.register('method')}>
+          <NativeSelect className="w-full" {...bindSelect(form, 'method')}>
             {METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </NativeSelect>
         </Field>
@@ -156,7 +157,7 @@ export function RenewDialog({ open, onOpenChange, agreement, onDone }: {
           <Input inputMode="decimal" {...form.register('rent_amount')} />
         </Field>
         <Field label="Frequency" error={e.frequency?.message}>
-          <NativeSelect className="w-full" {...form.register('frequency')}>
+          <NativeSelect className="w-full" {...bindSelect(form, 'frequency')}>
             <option value="MONTHLY">Monthly</option><option value="QUARTERLY">Quarterly</option><option value="YEARLY">Yearly</option>
           </NativeSelect>
         </Field>
@@ -362,13 +363,13 @@ export function NewMaintenanceDialog({ open, onOpenChange, buildings, preset }: 
       ) : (
         <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
           <Field label="Building" error={e.building?.message}>
-            <NativeSelect className="w-full" {...form.register('building', { onChange: () => form.setValue('room', '') })}>
+            <NativeSelect className="w-full" {...bindSelect(form, 'building', () => form.setValue('room', ''))}>
               {buildings.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}</option>)}
             </NativeSelect>
           </Field>
           <Field label="Room" error={e.room?.message}>
             <Input placeholder="Search room number" value={roomSearch} onChange={(ev) => setRoomSearch(ev.target.value)} />
-            <NativeSelect className="mt-1.5 w-full" aria-invalid={!!e.room} {...form.register('room')}>
+            <NativeSelect className="mt-1.5 w-full" aria-invalid={!!e.room} {...bindSelect(form, 'room')}>
               <option value="">Select a room…</option>
               {rooms.data?.results.map((r) => (
                 <option key={r.id} value={r.id}>{r.number} · {r.status.toLowerCase()}{r.tenant_name ? ` · ${r.tenant_name}` : ''}</option>
@@ -383,7 +384,7 @@ export function NewMaintenanceDialog({ open, onOpenChange, buildings, preset }: 
       </Field>
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="Priority">
-          <NativeSelect className="w-full" {...form.register('priority')}>
+          <NativeSelect className="w-full" {...bindSelect(form, 'priority')}>
             <option value="LOW">Low</option><option value="MEDIUM">Medium</option><option value="HIGH">High</option><option value="URGENT">Urgent</option>
           </NativeSelect>
         </Field>
