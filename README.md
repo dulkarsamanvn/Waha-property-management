@@ -2,20 +2,6 @@
 
 A property management prototype for a portfolio of 9 residential buildings (about 5,800 rooms). The owner sees the whole portfolio; each building manager works only on the buildings assigned to them. Every figure on screen is calculated from the underlying records: rooms, agreements, rent charges, payments and expenses. No totals are stored.
 
-**Live demo:** https://REPLACE-WITH-VERCEL-APP.vercel.app  
-**API:** https://REPLACE-WITH-RENDER-HOST.onrender.com/api/health/
-
-The API runs on Render's free plan and sleeps after 15 minutes without traffic. The first request after that can take about a minute. After that it responds normally.
-
-| Login | Role | Buildings |
-|---|---|---|
-| admin@gmail.com | Owner | All 9 |
-| manager.a@waha.demo | Manager (Sara Khan) | WR-01, WR-02, WR-03 |
-| manager.b@waha.demo | Manager (Ravi Menon) | WR-04, WR-05, WR-06 |
-| manager.c@waha.demo | Manager (Layla Nasser) | WR-07, WR-08, WR-09 |
-
-The password for all four is `Demo@2026`. All data is synthetic.
-
 ---
 
 ## Contents
@@ -28,11 +14,10 @@ The password for all four is `Demo@2026`. All data is synthetic.
 6. [Security](#security)
 7. [Performance](#performance)
 8. [Local setup](#local-setup)
-9. [Deployment](#deployment)
-10. [Assumptions](#assumptions)
-11. [Known limitations](#known-limitations)
-12. [Path to production](#path-to-production)
-13. [Accounting software integration](#accounting-software-integration)
+9. [Assumptions](#assumptions)
+10. [Known limitations](#known-limitations)
+11. [Path to production](#path-to-production)
+12. [Accounting software integration](#accounting-software-integration)
 
 ---
 
@@ -94,13 +79,13 @@ Automated tests cover all five scenarios. See [Tests](#tests).
 ## Architecture
 
 ```
-Browser ── React SPA (Vercel)
-              │  same origin: /api/* is rewritten to the API, so the auth cookies are first-party
+Browser ── React SPA (Vite)
+              │  same origin: /api/* is proxied to the API, so the auth cookies are first-party
               ▼
-         Django REST API (Render, gunicorn)
+         Django REST API
               │  services.py: atomic transactions and row locks
               ▼
-         PostgreSQL (Neon)
+         PostgreSQL 17
 ```
 
 | Layer | Choice | Why |
@@ -228,7 +213,7 @@ cp .env.example .env
 npm run dev                             # http://localhost:5173
 ```
 
-In development, Vite forwards `/api` to `localhost:8000`, so the browser sees a single origin, just as it does in production.
+Vite forwards `/api` to `localhost:8000`, so the browser sees a single origin.
 
 ### Tests
 
@@ -243,19 +228,6 @@ There are 29 tests:
 - Scenarios 2–4.
 - Double booking, all-or-nothing onboarding, date and amount validation, renewal and checkout.
 - The health score scale.
-
-## Deployment
-
-| Part | Host | Config |
-|---|---|---|
-| Database | Neon (free) | Connection string only |
-| API | Render (free) | [`render.yaml`](render.yaml) |
-| Frontend | Vercel (free) | [`frontend/vercel.json`](frontend/vercel.json) |
-
-1. **Neon:** create a project and copy its connection string (`postgresql://…?sslmode=require`).
-2. **Render:** choose New, then Blueprint, and pick this repository. Fill in `DATABASE_URL` (the Neon string), and set `CSRF_TRUSTED_ORIGINS` and `CORS_ALLOWED_ORIGINS` to the Vercel URL. The build installs dependencies, collects static files and runs migrations. `SECRET_KEY` is generated for you.
-3. **Seed the production database** from your machine: `DATABASE_URL="<neon string>" python manage.py seed_demo`.
-4. **Vercel:** import the repository with Root Directory set to `frontend`. In `frontend/vercel.json`, replace `REPLACE-WITH-RENDER-HOST` with the Render host name. Vercel serves the React build and forwards `/api/*` to Render, so the auth cookies belong to the Vercel domain and stay `SameSite=Lax`.
 
 ## Assumptions
 
@@ -277,7 +249,6 @@ There are 29 tests:
 - No user management screen: users are created by the seed command or in Django admin.
 - No partial-month (pro-rata) rent, late fees or rent increases on renewal beyond a manually entered rent.
 - Tests cover money rules, the scenarios and access control. There are no browser end-to-end tests yet.
-- On the free plans the API sleeps after 15 minutes idle, and the database has limited storage and compute.
 
 ## Path to production
 
