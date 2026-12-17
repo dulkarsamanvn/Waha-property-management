@@ -1,13 +1,13 @@
-import { Play, Plus } from 'lucide-react'
+import { CalendarDays, DoorOpen, HardHat, Play, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useAuth } from '@/auth/AuthProvider'
-import { EmptyState, ErrorState, LoadingBlock, NativeSelect, PageHeader, Pager, Panel, StatePill, StatusBadge } from '@/components/common'
+import { NativeSelect, PageHeader, StatePill, StatusBadge } from '@/components/common'
+import { DataTable, IconText, type Column } from '@/components/DataTable'
 import { CompleteMaintenanceDialog, NewMaintenanceDialog } from '@/components/dialogs'
-import { BuildingSelect, FilterBar, SearchInput, Tabs } from '@/components/filters'
+import { BuildingSelect, FilterBar, Tabs } from '@/components/filters'
 import { Button } from '@/components/ui/button'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatDate, money } from '@/lib/format'
 import { useGet, useWrite } from '@/lib/queries'
 import type { MaintenanceItem, Paginated } from '@/lib/types'
@@ -31,6 +31,52 @@ export function MaintenancePage() {
   })
   const start = useWrite<{ id: number }>('post', (b) => `/maintenance/${b.id}/start/`, { success: 'Work started' })
 
+  const columns: Column<MaintenanceItem>[] = [
+    {
+      id: 'description', header: 'Request', hideable: false,
+      cell: (m) => (
+        <div className="max-w-72">
+          <p className="truncate font-medium text-foreground" title={m.description}>{m.description}</p>
+          {m.blocks_room && <p className="text-xs text-maintenance">Room unavailable during work</p>}
+        </div>
+      ),
+    },
+    {
+      id: 'room', header: 'Room',
+      cell: (m) => <IconText icon={<DoorOpen />}><Link to={`/buildings/${m.building}?room=${m.room}`} className="text-primary hover:underline">{m.building_code} · {m.room_number}</Link></IconText>,
+    },
+    { id: 'room_status', header: 'Room status', cell: (m) => <StatusBadge status={m.room_status} /> },
+    { id: 'priority', header: 'Priority', cell: (m) => <StatePill value={m.priority} /> },
+    {
+      id: 'assignee', header: 'Assigned to',
+      cell: (m) => <IconText icon={<HardHat />}>{m.assignee || <span className="text-muted-foreground">Unassigned</span>}</IconText>,
+    },
+    { id: 'status', header: 'Status', cell: (m) => <StatePill value={m.status} /> },
+    {
+      id: 'cost', header: 'Cost', align: 'right', className: 'tabular-nums',
+      cell: (m) => m.actual_cost != null ? money(m.actual_cost)
+        : m.estimated_cost != null ? <span className="text-muted-foreground">est. {money(m.estimated_cost)}</span> : '—',
+    },
+    { id: 'created', header: 'Created', cell: (m) => <IconText icon={<CalendarDays />}>{formatDate(m.created_at)}</IconText> },
+    {
+      id: 'completed', header: 'Completed', defaultHidden: true,
+      cell: (m) => <IconText icon={<CalendarDays />} className="text-muted-foreground">{m.completed_at ? formatDate(m.completed_at) : '—'}</IconText>,
+    },
+    { id: 'created_by', header: 'Logged by', defaultHidden: true, cell: (m) => m.created_by_name },
+    {
+      id: 'actions', header: 'Actions', align: 'right', hideable: false,
+      cell: (m) => (
+        <div className="flex justify-end gap-1.5">
+          {m.status === 'OPEN' && (
+            <Button size="sm" variant="outline" disabled={start.isPending} onClick={() => start.mutate({ id: m.id })}><Play /> Start</Button>
+          )}
+          {m.status !== 'DONE' ? <Button size="sm" onClick={() => setCompleting(m)}>Complete</Button>
+            : <span className="text-xs text-muted-foreground">Done</span>}
+        </div>
+      ),
+    },
+  ]
+
   return (
     <>
       <PageHeader title="Maintenance" description="Register, assign and track maintenance. Blocking requests take the room out of service until done."
@@ -43,63 +89,15 @@ export function MaintenancePage() {
           <option value="">Any priority</option><option value="URGENT">Urgent</option><option value="HIGH">High</option>
           <option value="MEDIUM">Medium</option><option value="LOW">Low</option>
         </NativeSelect>
-        <SearchInput value={search} onChange={(v) => set({ search: v })} placeholder="Description, assignee, room" className="sm:w-64" />
       </FilterBar>
 
-      <Panel bodyClassName="p-0">
-        {error ? <div className="p-4"><ErrorState error={error} /></div> : !data ? <div className="p-4"><LoadingBlock /></div>
-          : data.results.length === 0 ? <EmptyState title="No maintenance requests" description="Nothing matches these filters." /> : (
-            <div className={isFetching ? 'overflow-x-auto opacity-70' : 'overflow-x-auto'}>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="pl-4">Request</TableHead>
-                    <TableHead>Room</TableHead>
-                    <TableHead>Priority</TableHead>
-                    <TableHead>Assigned to</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Cost</TableHead>
-                    <TableHead>Dates</TableHead>
-                    <TableHead className="pr-4 text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.results.map((m) => (
-                    <TableRow key={m.id}>
-                      <TableCell className="max-w-64 pl-4">
-                        <p className="truncate font-medium text-foreground" title={m.description}>{m.description}</p>
-                        {m.blocks_room && <p className="text-xs text-maintenance">Room unavailable during work</p>}
-                      </TableCell>
-                      <TableCell>
-                        <Link to={`/buildings/${m.building}?room=${m.room}`} className="text-primary hover:underline">{m.building_code} · {m.room_number}</Link>
-                        <div className="mt-0.5"><StatusBadge status={m.room_status} /></div>
-                      </TableCell>
-                      <TableCell><StatePill value={m.priority} /></TableCell>
-                      <TableCell>{m.assignee || <span className="text-muted-foreground">Unassigned</span>}</TableCell>
-                      <TableCell><StatePill value={m.status} /></TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {m.actual_cost != null ? money(m.actual_cost) : m.estimated_cost != null ? <span className="text-muted-foreground">est. {money(m.estimated_cost)}</span> : '—'}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        Created {formatDate(m.created_at)}{m.completed_at && <><br />Done {formatDate(m.completed_at)}</>}
-                      </TableCell>
-                      <TableCell className="pr-4">
-                        <div className="flex justify-end gap-1.5">
-                          {m.status === 'OPEN' && (
-                            <Button size="sm" variant="outline" disabled={start.isPending} onClick={() => start.mutate({ id: m.id })}><Play /> Start</Button>
-                          )}
-                          {m.status !== 'DONE' && <Button size="sm" onClick={() => setCompleting(m)}>Complete</Button>}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        {data && <div className="px-4 pb-3"><Pager page={data.page} totalPages={data.total_pages} count={data.count} label="requests"
-          onPage={(p) => set({ page: p }, false)} /></div>}
-      </Panel>
+      <DataTable
+        tableId="maintenance" label="requests" columns={columns} rowKey={(m) => m.id}
+        title={view === 'open' ? 'Open requests' : view === 'done' ? 'Completed requests' : 'All requests'}
+        data={data} error={error} isFetching={isFetching} onPage={(p) => set({ page: p }, false)}
+        search={{ value: search, onChange: (v) => set({ search: v }), placeholder: 'Search description, assignee or room' }}
+        emptyTitle="No maintenance requests" emptyDescription="Nothing matches these filters."
+      />
 
       <NewMaintenanceDialog open={creating} onOpenChange={setCreating} buildings={user?.buildings ?? []} />
       {completing && (

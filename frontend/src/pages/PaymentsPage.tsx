@@ -1,17 +1,38 @@
-import { Wallet } from 'lucide-react'
+import { CalendarDays, CreditCard, DoorOpen, Hash, Phone, UserRound, Wallet } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { EmptyState, ErrorState, LoadingBlock, PageHeader, Pager, Panel, Pill } from '@/components/common'
+import { PageHeader, Pill } from '@/components/common'
+import { DataTable, IconText, type Column } from '@/components/DataTable'
 import { RecordPaymentDialog, ReminderButton } from '@/components/dialogs'
-import { BuildingSelect, FilterBar, SearchInput, Tabs } from '@/components/filters'
+import { BuildingSelect, FilterBar, Tabs } from '@/components/filters'
 import { Button } from '@/components/ui/button'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatDate, money, titleCase } from '@/lib/format'
 import { useGet } from '@/lib/queries'
 import type { OverdueRow, Paginated, Payment } from '@/lib/types'
 import { useUrlParams } from '@/lib/useUrlParams'
 import { cn } from '@/lib/utils'
+
+function roomLink(r: { building: number; room: number; building_code: string; room_number: string }) {
+  return (
+    <IconText icon={<DoorOpen />}>
+      <Link to={`/buildings/${r.building}?room=${r.room}`} className="hover:underline">{r.building_code} · {r.room_number}</Link>
+    </IconText>
+  )
+}
+
+const RECENT_COLUMNS: Column<Payment>[] = [
+  { id: 'date', header: 'Date', cell: (p) => <IconText icon={<CalendarDays />}>{formatDate(p.paid_on)}</IconText> },
+  {
+    id: 'tenant', header: 'Tenant', hideable: false,
+    cell: (p) => <Link to={`/agreements/${p.agreement}`} className="font-medium text-primary hover:underline">{p.tenant_name}</Link>,
+  },
+  { id: 'room', header: 'Room', cell: (p) => <IconText icon={<DoorOpen />}>{p.building_code} · {p.room_number}</IconText> },
+  { id: 'method', header: 'Method', cell: (p) => <IconText icon={<CreditCard />}>{titleCase(p.method)}</IconText> },
+  { id: 'reference', header: 'Reference', cell: (p) => <IconText icon={<Hash />} className="text-muted-foreground">{p.reference || '—'}</IconText> },
+  { id: 'recorded_by', header: 'Recorded by', cell: (p) => <IconText icon={<UserRound />} className="text-muted-foreground">{p.recorded_by_name}</IconText> },
+  { id: 'amount', header: 'Amount', align: 'right', hideable: false, className: 'font-semibold tabular-nums', cell: (p) => money(p.amount) },
+]
 
 export function PaymentsPage() {
   const { get, set, page } = useUrlParams()
@@ -22,7 +43,41 @@ export function PaymentsPage() {
 
   const overdue = useGet<Paginated<OverdueRow>>(tab === 'overdue' ? '/payments/overdue/' : null, { building, search, page })
   const recent = useGet<Paginated<Payment>>(tab === 'recent' ? '/payments/' : null, { building, search, page })
-  const total = overdue.data?.results.reduce((s, r) => s + r.balance, 0) ?? 0
+  const pageTotal = overdue.data?.results.reduce((s, r) => s + r.balance, 0) ?? 0
+
+  const overdueColumns: Column<OverdueRow>[] = [
+    {
+      id: 'tenant', header: 'Tenant', hideable: false,
+      cell: (r) => <Link to={`/agreements/${r.id}`} className="font-medium text-primary hover:underline">{r.tenant_name}</Link>,
+    },
+    { id: 'phone', header: 'Phone', cell: (r) => <IconText icon={<Phone />} className="text-muted-foreground">{r.tenant_phone}</IconText> },
+    {
+      id: 'room', header: 'Room',
+      cell: (r) => <>{roomLink(r)}{r.status === 'ENDED' && <Pill className="ml-2 bg-muted">Moved out</Pill>}</>,
+    },
+    { id: 'balance', header: 'Balance', align: 'right', className: 'font-semibold tabular-nums text-maintenance', cell: (r) => money(r.balance) },
+    {
+      id: 'days', header: 'Days overdue', align: 'right',
+      cell: (r) => (
+        <span className={cn('font-medium tabular-nums', r.days_overdue > 60 ? 'text-maintenance' : r.days_overdue > 30 ? 'text-reserved' : 'text-foreground')}>
+          {r.days_overdue} days
+        </span>
+      ),
+    },
+    { id: 'since', header: 'Oldest unpaid', cell: (r) => <IconText icon={<CalendarDays />}>{formatDate(r.oldest_unpaid_due)}</IconText> },
+    { id: 'last_payment', header: 'Last payment', cell: (r) => <IconText icon={<CalendarDays />} className="text-muted-foreground">{formatDate(r.last_payment_on)}</IconText> },
+    {
+      id: 'actions', header: 'Actions', align: 'right', hideable: false,
+      cell: (r) => (
+        <div className="flex justify-end gap-1.5">
+          <ReminderButton agreementId={r.id} />
+          <Button size="sm" onClick={() => setPaying(r)}><Wallet /> Record payment</Button>
+        </div>
+      ),
+    },
+  ]
+
+  const searchProps = { value: search, onChange: (v: string) => set({ search: v }), placeholder: 'Search by tenant or room' }
 
   return (
     <>
@@ -33,95 +88,22 @@ export function PaymentsPage() {
           { value: 'recent', label: 'Recent payments' },
         ]} />
         <BuildingSelect value={building} onChange={(v) => set({ building: v })} className="sm:w-64" />
-        <SearchInput value={search} onChange={(v) => set({ search: v })} placeholder="Tenant or room" className="sm:w-64" />
       </FilterBar>
 
       {tab === 'overdue' ? (
-        <Panel bodyClassName="p-0" title={overdue.data ? `${overdue.data.count.toLocaleString()} tenants owe rent` : 'Overdue'}
-          action={overdue.data && <span className="text-xs text-muted-foreground">This page: {money(total)} · largest balances first</span>}>
-          {overdue.error ? <div className="p-4"><ErrorState error={overdue.error} /></div> : !overdue.data ? <div className="p-4"><LoadingBlock /></div>
-            : overdue.data.results.length === 0 ? <EmptyState title="No overdue rent" description="Every tenant in this view is up to date." /> : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="pl-4">Tenant</TableHead>
-                      <TableHead>Room</TableHead>
-                      <TableHead className="text-right">Balance</TableHead>
-                      <TableHead>Overdue since</TableHead>
-                      <TableHead>Last payment</TableHead>
-                      <TableHead className="pr-4 text-right">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {overdue.data.results.map((r) => (
-                      <TableRow key={r.id}>
-                        <TableCell className="pl-4">
-                          <Link to={`/agreements/${r.id}`} className="font-medium text-primary hover:underline">{r.tenant_name}</Link>
-                          <div className="text-xs text-muted-foreground">{r.tenant_phone}</div>
-                        </TableCell>
-                        <TableCell>
-                          <Link to={`/buildings/${r.building}?room=${r.room}`} className="hover:underline">{r.building_code} · {r.room_number}</Link>
-                          {r.status === 'ENDED' && <Pill className="ml-2 bg-muted">Moved out</Pill>}
-                        </TableCell>
-                        <TableCell className="text-right font-semibold tabular-nums text-maintenance">{money(r.balance)}</TableCell>
-                        <TableCell>
-                          <span className={cn('font-medium', r.days_overdue > 60 ? 'text-maintenance' : r.days_overdue > 30 ? 'text-reserved' : 'text-foreground')}>
-                            {r.days_overdue} days
-                          </span>
-                          <div className="text-xs text-muted-foreground">since {formatDate(r.oldest_unpaid_due)}</div>
-                        </TableCell>
-                        <TableCell className="text-muted-foreground">{formatDate(r.last_payment_on)}</TableCell>
-                        <TableCell className="pr-4">
-                          <div className="flex justify-end gap-1.5">
-                            <ReminderButton agreementId={r.id} />
-                            <Button size="sm" onClick={() => setPaying(r)}><Wallet /> Record payment</Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-          {overdue.data && <div className="px-4 pb-3"><Pager page={overdue.data.page} totalPages={overdue.data.total_pages}
-            count={overdue.data.count} label="tenants" onPage={(p) => set({ page: p }, false)} /></div>}
-        </Panel>
+        <DataTable
+          tableId="payments-overdue" label="tenants" columns={overdueColumns} rowKey={(r) => r.id}
+          title={<>Overdue rent {overdue.data && <span className="ml-1 text-sm font-normal text-muted-foreground">· {money(pageTotal)} on this page, largest first</span>}</>}
+          data={overdue.data} error={overdue.error} isFetching={overdue.isFetching}
+          onPage={(p) => set({ page: p }, false)} search={searchProps}
+          emptyTitle="No overdue rent" emptyDescription="Every tenant in this view is up to date."
+        />
       ) : (
-        <Panel bodyClassName="p-0">
-          {recent.error ? <div className="p-4"><ErrorState error={recent.error} /></div> : !recent.data ? <div className="p-4"><LoadingBlock /></div> : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="pl-4">Date</TableHead>
-                    <TableHead>Tenant</TableHead>
-                    <TableHead>Room</TableHead>
-                    <TableHead>Method</TableHead>
-                    <TableHead>Reference</TableHead>
-                    <TableHead>Recorded by</TableHead>
-                    <TableHead className="pr-4 text-right">Amount</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {recent.data.results.map((p) => (
-                    <TableRow key={p.id}>
-                      <TableCell className="pl-4">{formatDate(p.paid_on)}</TableCell>
-                      <TableCell><Link to={`/agreements/${p.agreement}`} className="text-primary hover:underline">{p.tenant_name}</Link></TableCell>
-                      <TableCell>{p.building_code} · {p.room_number}</TableCell>
-                      <TableCell>{titleCase(p.method)}</TableCell>
-                      <TableCell className="text-muted-foreground">{p.reference || '—'}</TableCell>
-                      <TableCell className="text-muted-foreground">{p.recorded_by_name}</TableCell>
-                      <TableCell className="pr-4 text-right font-medium tabular-nums">{money(p.amount)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-          {recent.data && <div className="px-4 pb-3"><Pager page={recent.data.page} totalPages={recent.data.total_pages}
-            count={recent.data.count} label="payments" onPage={(p) => set({ page: p }, false)} /></div>}
-        </Panel>
+        <DataTable
+          tableId="payments-recent" title="Recent payments" label="payments" columns={RECENT_COLUMNS} rowKey={(p) => p.id}
+          data={recent.data} error={recent.error} isFetching={recent.isFetching}
+          onPage={(p) => set({ page: p }, false)} search={searchProps} emptyTitle="No payments found"
+        />
       )}
 
       {paying && (

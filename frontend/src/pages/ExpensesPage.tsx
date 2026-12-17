@@ -1,23 +1,40 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Loader2, Plus } from 'lucide-react'
+import { Building2, CalendarDays, Loader2, Plus, UserRound } from 'lucide-react'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import { useAuth } from '@/auth/AuthProvider'
-import { EmptyState, ErrorState, Field, LoadingBlock, NativeSelect, PageHeader, Pager, Panel, Pill } from '@/components/common'
+import { Field, LoadingBlock, NativeSelect, PageHeader, Panel, Pill } from '@/components/common'
+import { DataTable, IconText, type Column } from '@/components/DataTable'
 import { amountString, applyServerErrors } from '@/components/dialogs'
 import { BuildingSelect, FilterBar } from '@/components/filters'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatDate, isoDate, money, titleCase } from '@/lib/format'
 import { useGet, useWrite } from '@/lib/queries'
 import type { Expense, Paginated } from '@/lib/types'
 import { useUrlParams } from '@/lib/useUrlParams'
 
 const CATEGORIES = ['MAINTENANCE', 'UTILITIES', 'CLEANING', 'SECURITY', 'SALARIES', 'OTHER'] as const
+
+const EXPENSE_COLUMNS: Column<Expense>[] = [
+  { id: 'date', header: 'Date', cell: (x) => <IconText icon={<CalendarDays />}>{formatDate(x.date)}</IconText> },
+  { id: 'building', header: 'Building', cell: (x) => <IconText icon={<Building2 />}>{x.building_code}</IconText> },
+  { id: 'category', header: 'Category', cell: (x) => <Pill className="bg-muted">{titleCase(x.category)}</Pill> },
+  {
+    id: 'description', header: 'Description', hideable: false,
+    cell: (x) => (
+      <div className="max-w-80">
+        <span className="line-clamp-1" title={x.description}>{x.description}</span>
+        {x.maintenance_request && <span className="text-xs text-muted-foreground">From maintenance #{x.maintenance_request}</span>}
+      </div>
+    ),
+  },
+  { id: 'recorded_by', header: 'Recorded by', defaultHidden: true, cell: (x) => <IconText icon={<UserRound />} className="text-muted-foreground">{x.recorded_by_name}</IconText> },
+  { id: 'amount', header: 'Amount', align: 'right', hideable: false, className: 'font-semibold tabular-nums', cell: (x) => money(x.amount) },
+]
 
 interface Summary {
   month: string
@@ -74,40 +91,12 @@ export function ExpensesPage() {
           )}
         </Panel>
 
-        <Panel bodyClassName="p-0">
-          {list.error ? <div className="p-4"><ErrorState error={list.error} /></div> : !list.data ? <div className="p-4"><LoadingBlock /></div>
-            : list.data.results.length === 0 ? <EmptyState title="No expenses" description="Nothing recorded for this filter." /> : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="pl-4">Date</TableHead>
-                      <TableHead>Building</TableHead>
-                      <TableHead>Category</TableHead>
-                      <TableHead>Description</TableHead>
-                      <TableHead className="pr-4 text-right">Amount</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {list.data.results.map((x) => (
-                      <TableRow key={x.id}>
-                        <TableCell className="pl-4">{formatDate(x.date)}</TableCell>
-                        <TableCell>{x.building_code}</TableCell>
-                        <TableCell><Pill className="bg-muted">{titleCase(x.category)}</Pill></TableCell>
-                        <TableCell className="max-w-80">
-                          <span className="line-clamp-1" title={x.description}>{x.description}</span>
-                          {x.maintenance_request && <span className="text-xs text-muted-foreground">From maintenance #{x.maintenance_request}</span>}
-                        </TableCell>
-                        <TableCell className="pr-4 text-right font-medium tabular-nums">{money(x.amount)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-          {list.data && <div className="px-4 pb-3"><Pager page={list.data.page} totalPages={list.data.total_pages} count={list.data.count}
-            label="expenses" onPage={(p) => set({ page: p }, false)} /></div>}
-        </Panel>
+        <DataTable
+          tableId="expenses" label="expenses" columns={EXPENSE_COLUMNS} rowKey={(x) => x.id}
+          title={`Expenses · ${new Date(`${month}-01`).toLocaleString('en-GB', { month: 'long', year: 'numeric' })}`}
+          data={list.data} error={list.error} isFetching={list.isFetching} onPage={(p) => set({ page: p }, false)}
+          emptyTitle="No expenses" emptyDescription="Nothing recorded for this filter."
+        />
       </div>
 
       <AddExpenseDialog open={adding} onOpenChange={setAdding} />
