@@ -1,3 +1,5 @@
+import logging
+
 from django.conf import settings
 from django.contrib.auth.models import update_last_login
 from django.db import transaction
@@ -24,6 +26,7 @@ from properties import history
 from properties.services import set_manager
 
 from .cookies import clear_auth_cookies, set_auth_cookies
+from .emails import send_password_reset
 from .models import User
 from .serializers import (
     AssignmentSerializer,
@@ -32,9 +35,13 @@ from .serializers import (
     DeactivateManagerSerializer,
     LoginSerializer,
     ManagerSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
     UpdateManagerSerializer,
     UserSerializer,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class PublicAuthView(APIView):
@@ -121,6 +128,53 @@ class LogoutView(PublicAuthView):
         response = Response(status=204)
         clear_auth_cookies(response)
         return response
+
+
+@method_decorator(csrf_protect, name="post")
+class PasswordResetRequestView(PublicAuthView):
+    """
+    POST /api/auth/password-reset/  {email}
+    Always answers the same way, whether or not the email has an account, so it cannot be used to find
+    out who has one. Active users get an email with a one-hour, single-use link.
+    """
+
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password_reset"
+
+    def post(self, request):
+        s = PasswordResetRequestSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        user = User.objects.filter(email__iexact=s.validated_data["email"], is_active=True).first()
+        if user:
+            try:
+                send_password_reset(user)
+                log_action(user, "PASSWORD_RESET_REQUESTED", "User", user.pk)
+            except Exception:  # never reveal delivery problems (or the account) to the caller
+                logger.exception("Password reset email to user %s failed", user.pk)
+        return Response({"detail": "If an account exists for that email, a reset link is on its way."})
+
+
+@method_decorator(csrf_protect, name="post")
+class PasswordResetConfirmView(PublicAuthView):
+    """
+    POST /api/auth/password-reset/confirm/  {uid, token, new_password}
+    Sets the new password and signs out every session. The link stops working once used, because the
+    token depends on the password hash.
+    """
+
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password_reset"
+
+    @transaction.atomic
+    def post(self, request):
+        s = PasswordResetConfirmSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        user = s.validated_data["user"]
+        user.set_password(s.validated_data["new_password"])
+        user.save(update_fields=["password"])
+        _end_sessions(user)
+        log_action(user, "PASSWORD_RESET", "User", user.pk)
+        return Response(status=204)
 
 
 class MeView(APIView):

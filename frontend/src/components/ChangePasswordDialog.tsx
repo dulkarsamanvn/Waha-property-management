@@ -25,20 +25,20 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>
 
 /** Password input with a show/hide button inside the right edge. */
-const PasswordInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function PasswordInput(props, ref) {
+export const PasswordInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function PasswordInput({ className, ...props }, ref) {
   const [show, setShow] = useState(false)
   return (
     <div className="relative">
-      <Input ref={ref} type={show ? 'text' : 'password'} className="pr-11" {...props} />
+      <Input ref={ref} type={show ? 'text' : 'password'} className={cn('pr-11', className)} {...props} />
       <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}
-        className="absolute top-1/2 right-1 grid size-8 -translate-y-1/2 place-items-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+        className="absolute top-1/2 right-1.5 grid size-8 -translate-y-1/2 place-items-center rounded-md text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
         {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
       </button>
     </div>
   )
 })
 
-function Rule({ ok, children }: { ok: boolean; children: string }) {
+export function Rule({ ok, children }: { ok: boolean; children: string }) {
   return (
     <li className={cn('flex items-center gap-1.5', ok ? 'text-available' : 'text-muted-foreground')}>
       {ok ? <Check className="size-3.5" /> : <X className="size-3.5" />} {children}

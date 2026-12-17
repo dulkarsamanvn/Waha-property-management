@@ -2,11 +2,11 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 
 import { useAuth } from '@/auth/AuthProvider'
-import { Logo } from '@/components/Logo'
+import { AuthShell } from '@/components/AuthShell'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { errorMessage } from '@/lib/api'
@@ -59,20 +59,7 @@ export function LoginPage() {
   }
 
   return (
-    // always the dark look, whatever theme is chosen inside the app (.dark scopes the dark palette to this page)
-    <div className="dark relative flex min-h-screen flex-col overflow-hidden bg-background text-foreground [color-scheme:dark]">
-      {/* a faint brand glow; purely decorative */}
-      <div aria-hidden className="pointer-events-none absolute -top-48 left-1/2 h-[480px] w-[880px] -translate-x-1/2 rounded-full bg-[#5B9BD5]/10 blur-3xl" />
-
-
-      <main className="relative flex flex-1 items-center justify-center px-6 py-12">
-        <div className="w-full max-w-[400px]">
-          <div className="flex flex-col items-center text-center">
-            <Logo tone="white" className="h-16" />
-            <h1 className="mt-8 text-2xl font-semibold tracking-tight text-foreground">Welcome back</h1>
-            <p className="mt-1.5 text-sm text-muted-foreground">Sign in to Waha Residences</p>
-          </div>
-
+    <AuthShell title="Welcome back" subtitle="Sign in to Waha Residences">
           <form onSubmit={onSubmit} className="mt-8 space-y-5" noValidate>
             <div className="space-y-1.5">
               <label htmlFor="email" className="text-sm font-medium text-foreground">Email</label>
@@ -86,7 +73,13 @@ export function LoginPage() {
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="password" className="text-sm font-medium text-foreground">Password</label>
+              <div className="flex items-center justify-between">
+                <label htmlFor="password" className="text-sm font-medium text-foreground">Password</label>
+                <Link to="/forgot-password" state={{ email: form.getValues('email') }}
+                  className="rounded text-xs font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50">
+                  Forgot password?
+                </Link>
+              </div>
               <div className="relative">
                 <Lock className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
                 <Input id="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="••••••••"
@@ -143,12 +136,6 @@ export function LoginPage() {
               Password for all: <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-foreground">{DEMO_PASSWORD}</code>
             </p>
           </div>
-        </div>
-      </main>
-
-      <footer className="relative pb-6 text-center text-xs text-muted-foreground">
-        © {new Date().getFullYear()} Waha Residences · Property ERP
-      </footer>
-    </div>
+    </AuthShell>
   )
 }

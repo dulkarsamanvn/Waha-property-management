@@ -116,6 +116,21 @@ STORAGES = {
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# Email (password reset). Development prints messages to the runserver console; production sets SMTP vars.
+EMAIL_BACKEND = os.getenv("EMAIL_BACKEND", "django.core.mail.backends.console.EmailBackend")
+EMAIL_HOST = os.getenv("EMAIL_HOST", "")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "True").lower() in ("1", "true", "yes")
+EMAIL_TIMEOUT = 10
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Waha Residences <no-reply@waha.ae>")
+
+# Where reset links point (the React app). Reset links expire after an hour and stop working once used,
+# because the token is tied to the current password hash.
+FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
+PASSWORD_RESET_TIMEOUT = 60 * 60
+
 # CORS: the React app's origin(s)
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "http://localhost:5173")
 
@@ -135,7 +150,7 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": "core.pagination.StandardPagination",
     "PAGE_SIZE": 25,
-    "DEFAULT_THROTTLE_RATES": {"login": "10/min", "password": "5/min"},
+    "DEFAULT_THROTTLE_RATES": {"login": "10/min", "password": "5/min", "password_reset": "10/hour"},
     "COERCE_DECIMAL_TO_STRING": False,  # money as JSON numbers, not strings
     "DATE_FORMAT": "%Y-%m-%d",
 }

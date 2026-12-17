@@ -1,4 +1,5 @@
 from django.contrib.auth import authenticate
+from django.core import mail
 from django.core.cache import cache
 from rest_framework.test import APIClient, APITestCase
 
@@ -46,3 +47,66 @@ class ChangePasswordTests(APITestCase):
     def test_requires_sign_in(self):
         self.assertEqual(APIClient().post("/api/me/password/", {"current_password": OLD, "new_password": NEW},
                                           format="json").status_code, 401)
+
+
+class PasswordResetTests(APITestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user("r@t.io", "r@t.io", OLD, role="MANAGER", first_name="Rania", last_name="R")
+
+    def request_link(self, email="r@t.io"):
+        res = self.client.post("/api/auth/password-reset/", {"email": email}, format="json")
+        self.assertEqual(res.status_code, 200)
+        return res
+
+    def link_params(self):
+        from urllib.parse import parse_qs, urlparse
+        body = mail.outbox[-1].body
+        url = next(line for line in body.splitlines() if "/reset-password?" in line).strip()
+        q = parse_qs(urlparse(url).query)
+        return {"uid": q["uid"][0], "token": q["token"][0]}
+
+    def test_email_is_sent_with_html_logo_and_link(self):
+        self.request_link("R@T.io")  # case-insensitive
+        self.assertEqual(len(mail.outbox), 1)
+        msg = mail.outbox[0]
+        self.assertEqual(msg.to, ["r@t.io"])
+        self.assertIn("Reset your Waha Residences password", msg.subject)
+        html = msg.alternatives[0][0]
+        self.assertIn('src="cid:waha-logo"', html)
+        self.assertIn("Hi Rania", html)
+        self.assertIn("&amp;token=", html)                         # escaped in HTML
+        self.assertIn("&token=", msg.body)                         # raw in plain text
+        self.assertTrue(any(getattr(a, "get", lambda k: None)("Content-ID") == "<waha-logo>" for a in msg.attachments))
+
+    def test_unknown_or_inactive_email_gets_the_same_answer_and_no_mail(self):
+        known = self.request_link().data
+        mail.outbox.clear()
+        self.assertEqual(self.request_link("nobody@t.io").data, known)
+        self.user.is_active = False
+        self.user.save()
+        self.request_link()
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_link_resets_password_once_and_ends_sessions(self):
+        session = APIClient()
+        session.post("/api/auth/login/", {"email": "r@t.io", "password": OLD}, format="json")
+        self.request_link()
+        params = self.link_params()
+        res = self.client.post("/api/auth/password-reset/confirm/", {**params, "new_password": NEW}, format="json")
+        self.assertEqual(res.status_code, 204, getattr(res, "data", None))
+        self.assertEqual(authenticate(username="r@t.io", password=NEW), self.user)
+        self.assertEqual(session.post("/api/auth/refresh/").status_code, 401)   # signed out everywhere
+        again = self.client.post("/api/auth/password-reset/confirm/", {**params, "new_password": "Another@Pass26"}, format="json")
+        self.assertEqual(again.status_code, 400)                              # single use
+        self.assertIn("invalid or has expired", str(again.data))
+
+    def test_bad_token_and_weak_password_are_refused(self):
+        self.request_link()
+        params = self.link_params()
+        res = self.client.post("/api/auth/password-reset/confirm/", {**params, "token": "nope", "new_password": NEW}, format="json")
+        self.assertEqual(res.status_code, 400)
+        res = self.client.post("/api/auth/password-reset/confirm/", {**params, "new_password": "password"}, format="json")
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("new_password", res.data)
+        self.assertEqual(authenticate(username="r@t.io", password=OLD), self.user)

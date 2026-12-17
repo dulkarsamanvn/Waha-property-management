@@ -11,6 +11,8 @@ from accounts.views import (
     LogoutView,
     ManagerViewSet,
     MeView,
+    PasswordResetConfirmView,
+    PasswordResetRequestView,
     RefreshView,
 )
 from core.views import ActivityViewSet, AlertsView, DashboardView, FinanceView
@@ -41,6 +43,8 @@ api_urlpatterns = [
     # auth
     path("auth/csrf/", CsrfView.as_view(), name="csrf"),
     path("auth/login/", LoginView.as_view(), name="login"),
+    path("auth/password-reset/", PasswordResetRequestView.as_view(), name="password-reset"),
+    path("auth/password-reset/confirm/", PasswordResetConfirmView.as_view(), name="password-reset-confirm"),
     path("auth/refresh/", RefreshView.as_view(), name="refresh"),
     path("auth/logout/", LogoutView.as_view(), name="logout"),
     path("me/", MeView.as_view(), name="me"),
