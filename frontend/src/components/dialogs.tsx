@@ -40,8 +40,8 @@ function FormDialog({ open, onOpenChange, title, description, children, onSubmit
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={wide ? 'sm:max-w-lg' : 'sm:max-w-md'}>
-        <form onSubmit={(e) => { e.preventDefault(); onSubmit() }} noValidate className="grid gap-4">
+      <DialogContent className={wide ? 'sm:max-w-4xl' : 'sm:max-w-3xl'}>
+        <form onSubmit={(e) => { e.preventDefault(); onSubmit() }} noValidate className="grid gap-6">
           <DialogHeader>
             <DialogTitle className="text-foreground">{title}</DialogTitle>
             {description && <DialogDescription>{description}</DialogDescription>}
@@ -95,7 +95,7 @@ export function RecordPaymentDialog({ open, onOpenChange, agreementId, tenantNam
       submitting={write.isPending}
       onSubmit={form.handleSubmit((v) => write.mutateAsync({ ...v, agreement: agreementId })
         .catch((err) => applyServerErrors(form, err)))}>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
         <Field label="Amount (AED)" error={e.amount?.message}>
           <Input inputMode="decimal" aria-invalid={!!e.amount} {...form.register('amount')} />
         </Field>
@@ -260,7 +260,7 @@ export function BulkReminderDialog({ open, onOpenChange, agreementIds, onDone }:
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle className="text-foreground">
             {result ? 'Reminders ready' : `Send reminders to ${agreementIds.length} tenant${agreementIds.length === 1 ? '' : 's'}`}
@@ -360,7 +360,7 @@ export function NewMaintenanceDialog({ open, onOpenChange, buildings, preset }: 
       {preset ? (
         <p className="rounded-lg bg-muted px-3 py-2 text-sm">Room <b>{preset.roomNumber}</b></p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
           <Field label="Building" error={e.building?.message}>
             <NativeSelect className="w-full" {...form.register('building', { onChange: () => form.setValue('room', '') })}>
               {buildings.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}</option>)}

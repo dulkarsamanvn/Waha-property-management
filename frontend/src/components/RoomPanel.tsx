@@ -22,7 +22,7 @@ export function RoomPanel({ roomId, onClose }: { roomId: string | null; onClose:
   return (
     <>
       <Sheet open={!!roomId} onOpenChange={(o) => { if (!o) onClose() }}>
-        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
+        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-xl">
           {error ? <div className="p-4"><ErrorState error={error} /></div> : isLoading || !data ? (
             <div className="p-4"><LoadingBlock rows={8} /></div>
           ) : (

@@ -123,11 +123,11 @@ function AddExpenseDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
   const e = form.formState.errors
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <form noValidate className="grid gap-4"
+      <DialogContent className="sm:max-w-3xl">
+        <form noValidate className="grid gap-6"
           onSubmit={form.handleSubmit((v) => write.mutateAsync({ ...v, building: Number(v.building) }).catch((err) => applyServerErrors(form, err)))}>
           <DialogHeader><DialogTitle className="text-foreground">Add expense</DialogTitle></DialogHeader>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
             <Field label="Building" error={e.building?.message} className="sm:col-span-2">
               <NativeSelect className="w-full" {...form.register('building')}>
                 {user?.buildings.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}</option>)}

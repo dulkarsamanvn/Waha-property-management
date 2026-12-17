@@ -94,7 +94,7 @@ function RespondDialog({ item, decision, onClose }: { item: ReviewRequest; decis
   })
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle className="text-foreground">{titleCase(decision)}: {item.title}</DialogTitle>
           <DialogDescription>{item.building_code} · {item.submitted_by_name}</DialogDescription>
@@ -135,12 +135,12 @@ function SubmitDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o:
   const kind = form.watch('kind')
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <form noValidate className="grid gap-4" onSubmit={form.handleSubmit((v) => write.mutateAsync({
+      <DialogContent className="sm:max-w-4xl">
+        <form noValidate className="grid gap-6" onSubmit={form.handleSubmit((v) => write.mutateAsync({
           ...v, building: Number(v.building), amount: v.amount || null,
         }).catch((err) => applyServerErrors(form, err)))}>
           <DialogHeader><DialogTitle className="text-foreground">Submit for management review</DialogTitle></DialogHeader>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
             <Field label="Building" error={e.building?.message}>
               <NativeSelect className="w-full" {...form.register('building')}>
                 {user?.buildings.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}</option>)}
