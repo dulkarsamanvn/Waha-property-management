@@ -1,8 +1,7 @@
 import {
   Activity, BarChart3, Bell, Building2, ClipboardCheck, FileText, LayoutDashboard, LogOut, Menu, Receipt,
-  UserPlus, Users, Wallet, Wrench, Shuffle, ChevronRight, Moon, Sun,
+  UserPlus, Users, Wallet, Wrench, Shuffle, ChevronRight,
 } from 'lucide-react'
-import { useTheme } from 'next-themes'
 import { Suspense, useState, type ComponentType } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
@@ -14,6 +13,8 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet'
+import { Logo } from '@/components/Logo'
+import { ThemeToggle } from '@/components/ThemeToggle'
 import { cn } from '@/lib/utils'
 
 interface NavItem {
@@ -100,10 +101,10 @@ function SidebarNav({ collapsed = false, onNavigate }: { collapsed?: boolean; on
 function Brand({ collapsed = false }: { collapsed?: boolean }) {
   return (
     <div className={cn('flex h-16 shrink-0 items-center gap-3 border-b border-sidebar-border', collapsed ? 'justify-center px-0' : 'px-6')}>
-      <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-copper font-bold text-white">W</div>
+      <Logo tone="white" className={collapsed ? 'h-7' : 'h-9'} />
       {!collapsed && (
-        <div className="min-w-0 leading-tight">
-          <p className="truncate font-semibold text-white">Waha Residences</p>
+        <div className="min-w-0 border-l border-sidebar-border pl-3 leading-tight">
+          <p className="truncate font-semibold text-white">Residences</p>
           <p className="text-xs text-sidebar-foreground/60">Property ERP</p>
         </div>
       )}
@@ -123,18 +124,6 @@ function useCurrentPage() {
     if (item) return { section: group.section, item }
   }
   return null
-}
-
-function ThemeToggle() {
-  const { resolvedTheme, setTheme } = useTheme()
-  const dark = resolvedTheme === 'dark'
-  const label = dark ? 'Switch to light mode' : 'Switch to dark mode'
-  return (
-    <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-foreground" aria-label={label} title={label}
-      onClick={() => setTheme(dark ? 'light' : 'dark')}>
-      {dark ? <Sun /> : <Moon />}
-    </Button>
-  )
 }
 
 function UserMenu() {
@@ -213,7 +202,7 @@ function TopBar({ onMenu, menuLabel }: { onMenu: () => void; menuLabel: string }
             <span className="truncate">{current.item.label}</span>
           </NavLink>
         </nav>
-      ) : <span className="font-semibold text-foreground">Waha Residences</span>}
+      ) : <Logo className="h-7" />}
       <div className="ml-auto flex items-center gap-1 sm:gap-2">
         <ThemeToggle />
         {user && <UserMenu />}
