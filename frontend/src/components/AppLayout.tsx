@@ -1,9 +1,9 @@
 import {
   Activity, BarChart3, Bell, Building2, ClipboardCheck, FileText, LayoutDashboard, LogOut, Menu, Receipt,
-  UserPlus, Users, Wallet, Wrench, Shuffle,
+  UserPlus, Users, Wallet, Wrench, Shuffle, ChevronRight,
 } from 'lucide-react'
 import { Suspense, useState, type ComponentType } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { useAuth } from '@/auth/AuthProvider'
 import { LoadingBlock } from '@/components/common'
@@ -114,15 +114,35 @@ function roleLine(user: NonNullable<ReturnType<typeof useAuth>['user']>) {
   return user.role === 'OWNER' ? 'Owner · all buildings' : `Manager · ${user.buildings.map((b) => b.code).join(', ') || 'no buildings'}`
 }
 
+/** Section and page for the current URL; detail pages (/buildings/4) match their list page. */
+function useCurrentPage() {
+  const { pathname } = useLocation()
+  for (const group of NAV) {
+    const item = group.items.find((i) => pathname === i.to || pathname.startsWith(`${i.to}/`))
+    if (item) return { section: group.section, item }
+  }
+  return null
+}
+
 function TopBar({ onMenu, menuLabel }: { onMenu: () => void; menuLabel: string }) {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
+  const current = useCurrentPage()
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b bg-white/95 px-4 backdrop-blur sm:px-6">
       <Button variant="outline" size="icon" className="border-navy/25 text-navy" aria-label={menuLabel} title={menuLabel} onClick={onMenu}>
         <Menu />
       </Button>
-      <span className="font-semibold text-navy lg:hidden">Waha Residences</span>
+      {current ? (
+        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-sm">
+          <span className="hidden text-muted-foreground sm:inline">{current.section}</span>
+          <ChevronRight className="hidden size-4 shrink-0 text-muted-foreground/60 sm:block" aria-hidden />
+          <NavLink to={current.item.to} className="flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1 font-medium text-navy hover:bg-muted">
+            <current.item.icon className="size-4 shrink-0 text-steel" />
+            <span className="truncate">{current.item.label}</span>
+          </NavLink>
+        </nav>
+      ) : <span className="font-semibold text-navy">Waha Residences</span>}
       {user && (
         <div className="ml-auto flex items-center gap-3">
           <div className="hidden text-right leading-tight sm:block">
