@@ -15,6 +15,12 @@ interface AuthState {
 const AuthContext = createContext<AuthState | null>(null)
 const ME_KEY = ['me']
 
+/** Drop every cached query except `me` (clearing everything would also delete an in-flight `me` query and leave the app spinning). */
+function resetSession(qc: ReturnType<typeof useQueryClient>, user: User | null) {
+  qc.removeQueries({ predicate: (q) => q.queryKey[0] !== ME_KEY[0] })
+  qc.setQueryData(ME_KEY, user)
+}
+
 /**
  * The session lives in httpOnly cookies, so the browser can't "see" a token.
  * Instead we ask the API who we are (GET /me/). 401 → not signed in.
@@ -38,8 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const { data } = await api.post<{ user: User }>('/auth/login/', { email, password })
-    qc.clear()
-    qc.setQueryData(ME_KEY, data.user)
+    resetSession(qc, data.user)
     return data.user
   }, [qc])
 
@@ -47,17 +52,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await api.post('/auth/logout/')
     } finally {
-      qc.clear()
-      qc.setQueryData(ME_KEY, null)
+      resetSession(qc, null)
     }
   }, [qc])
 
   useEffect(() => {
     // refresh token expired or revoked → back to the login page
-    const onExpired = () => {
-      qc.clear()
-      qc.setQueryData(ME_KEY, null)
-    }
+    const onExpired = () => resetSession(qc, null)
     window.addEventListener(AUTH_EXPIRED_EVENT, onExpired)
     return () => window.removeEventListener(AUTH_EXPIRED_EVENT, onExpired)
   }, [qc])
