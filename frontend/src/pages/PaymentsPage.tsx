@@ -1,10 +1,10 @@
-import { CalendarDays, CreditCard, DoorOpen, Hash, Phone, UserRound, Wallet } from 'lucide-react'
-import { useState } from 'react'
+import { CalendarDays, CreditCard, DoorOpen, Hash, MessageCircle, Phone, UserRound, Wallet } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { PageHeader, Pill } from '@/components/common'
 import { DataTable, IconText, type Column } from '@/components/DataTable'
-import { RecordPaymentDialog, ReminderButton } from '@/components/dialogs'
+import { BulkReminderDialog, RecordPaymentDialog, ReminderButton } from '@/components/dialogs'
 import { BuildingSelect, FilterBar, Tabs } from '@/components/filters'
 import { Button } from '@/components/ui/button'
 import { formatDate, money, titleCase } from '@/lib/format'
@@ -40,6 +40,10 @@ export function PaymentsPage() {
   const building = get('building')
   const search = get('search')
   const [paying, setPaying] = useState<OverdueRow | null>(null)
+  const [selected, setSelected] = useState<Set<string | number>>(new Set())
+  const [bulkOpen, setBulkOpen] = useState(false)
+  // a different filter means a different list: start a fresh selection
+  useEffect(() => setSelected(new Set()), [tab, building, search])
 
   const overdue = useGet<Paginated<OverdueRow>>(tab === 'overdue' ? '/payments/overdue/' : null, { building, search, page })
   const recent = useGet<Paginated<Payment>>(tab === 'recent' ? '/payments/' : null, { building, search, page })
@@ -97,6 +101,10 @@ export function PaymentsPage() {
           data={overdue.data} error={overdue.error} isFetching={overdue.isFetching}
           onPage={(p) => set({ page: p }, false)} search={searchProps}
           emptyTitle="No overdue rent" emptyDescription="Every tenant in this view is up to date."
+          selection={{
+            selected, onChange: setSelected,
+            actions: <Button size="sm" onClick={() => setBulkOpen(true)}><MessageCircle /> Send reminders ({selected.size})</Button>,
+          }}
         />
       ) : (
         <DataTable
@@ -105,6 +113,9 @@ export function PaymentsPage() {
           onPage={(p) => set({ page: p }, false)} search={searchProps} emptyTitle="No payments found"
         />
       )}
+
+      <BulkReminderDialog open={bulkOpen} onOpenChange={setBulkOpen} agreementIds={[...selected].map(Number)}
+        onDone={() => setSelected(new Set())} />
 
       {paying && (
         <RecordPaymentDialog open={!!paying} onOpenChange={(o) => !o && setPaying(null)} agreementId={paying.id}

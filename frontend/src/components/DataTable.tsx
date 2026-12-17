@@ -44,7 +44,7 @@ function loadPrefs(tableId: string, columns: Column<unknown>[]): Prefs {
  */
 export function DataTable<T>({
   tableId, title, data, error, isFetching, columns, rowKey, search, toolbar, onPage, label,
-  pageSize = 25, emptyTitle = 'Nothing found', emptyDescription,
+  pageSize = 25, emptyTitle = 'Nothing found', emptyDescription, selection,
 }: {
   tableId: string
   title: ReactNode
@@ -61,6 +61,14 @@ export function DataTable<T>({
   pageSize?: number
   emptyTitle?: string
   emptyDescription?: string
+  /** row checkboxes; `actions` appear in a bar while anything is selected */
+  selection?: {
+    selected: Set<string | number>
+    onChange: (next: Set<string | number>) => void
+    actions?: ReactNode
+    /** rows that cannot be selected */
+    disabled?: (row: T) => boolean
+  }
 }) {
   const [prefs, setPrefs] = useState<Prefs>(() => loadPrefs(tableId, columns as Column<unknown>[]))
   useEffect(() => { localStorage.setItem(`waha:table:${tableId}`, JSON.stringify(prefs)) }, [tableId, prefs])
@@ -105,6 +113,25 @@ export function DataTable<T>({
   })
 
   const offset = data ? (data.page - 1) * pageSize : 0
+
+  // ---- selection (ids are kept across pages until cleared)
+  const selectable = selection && data ? data.results.filter((r) => !selection.disabled?.(r)) : []
+  const pageIds = selectable.map(rowKey)
+  const selectedOnPage = selection ? pageIds.filter((id) => selection.selected.has(id)).length : 0
+  const allOnPage = pageIds.length > 0 && selectedOnPage === pageIds.length
+  const togglePage = () => {
+    if (!selection) return
+    const next = new Set(selection.selected)
+    pageIds.forEach((id) => (allOnPage ? next.delete(id) : next.add(id)))
+    selection.onChange(next)
+  }
+  const toggleRow = (id: string | number) => {
+    if (!selection) return
+    const next = new Set(selection.selected)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
+    selection.onChange(next)
+  }
   const thBase = 'relative h-10 border-r border-border px-3 text-left align-middle text-xs font-semibold whitespace-nowrap text-foreground last:border-r-0'
 
   return (
@@ -141,6 +168,16 @@ export function DataTable<T>({
         </div>
       </div>
 
+      {selection && selection.selected.size > 0 && (
+        <div className="flex flex-wrap items-center gap-3 border-b bg-occupied-bg/60 px-4 py-2 text-sm">
+          <span className="font-medium text-foreground">{selection.selected.size} selected</span>
+          <button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => selection.onChange(new Set())}>
+            Clear selection
+          </button>
+          <div className="ml-auto flex flex-wrap items-center gap-2">{selection.actions}</div>
+        </div>
+      )}
+
       {error ? <div className="p-4"><ErrorState error={error} /></div>
         : !data ? <div className="p-4"><LoadingBlock /></div>
           : data.results.length === 0 ? <EmptyState title={emptyTitle} description={emptyDescription} />
@@ -149,6 +186,12 @@ export function DataTable<T>({
                 <table className="w-full caption-bottom border-collapse text-sm">
                   <thead className="bg-muted/60">
                     <tr className="border-b">
+                      {selection && (
+                        <th className={cn(thBase, 'w-10 text-center')}>
+                          <Checkbox checked={allOnPage} indeterminate={selectedOnPage > 0 && !allOnPage}
+                            disabled={pageIds.length === 0} onChange={togglePage} label="Select all rows on this page" />
+                        </th>
+                      )}
                       <th className={cn(thBase, 'w-14 text-center')}>S/No</th>
                       {visible.map((c) => {
                         const w = prefs.widths[c.id]
@@ -171,8 +214,17 @@ export function DataTable<T>({
                     </tr>
                   </thead>
                   <tbody>
-                    {data.results.map((row, i) => (
-                      <tr key={rowKey(row)} className="border-b transition-colors last:border-b-0 hover:bg-muted/40">
+                    {data.results.map((row, i) => {
+                      const id = rowKey(row)
+                      const checked = selection?.selected.has(id) ?? false
+                      return (
+                      <tr key={id} className={cn('border-b transition-colors last:border-b-0 hover:bg-muted/40', checked && 'bg-occupied-bg/40')}>
+                        {selection && (
+                          <td className="border-r px-3 py-2.5 text-center">
+                            <Checkbox checked={checked} disabled={selection.disabled?.(row)} onChange={() => toggleRow(id)}
+                              label={`Select row ${offset + i + 1}`} />
+                          </td>
+                        )}
                         <td className="border-r px-3 py-2.5 text-center text-xs tabular-nums text-muted-foreground">{offset + i + 1}</td>
                         {visible.map((c) => {
                           const w = prefs.widths[c.id]
@@ -185,7 +237,8 @@ export function DataTable<T>({
                           )
                         })}
                       </tr>
-                    ))}
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -197,6 +250,21 @@ export function DataTable<T>({
         </div>
       )}
     </div>
+  )
+}
+
+function Checkbox({ checked, indeterminate = false, disabled, onChange, label }: {
+  checked: boolean
+  indeterminate?: boolean
+  disabled?: boolean
+  onChange: () => void
+  label: string
+}) {
+  const ref = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (ref.current) ref.current.indeterminate = indeterminate }, [indeterminate])
+  return (
+    <input ref={ref} type="checkbox" checked={checked} disabled={disabled} onChange={onChange} aria-label={label}
+      className="size-4 cursor-pointer rounded accent-primary align-middle disabled:cursor-not-allowed disabled:opacity-40" />
   )
 }
 

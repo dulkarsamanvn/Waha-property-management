@@ -11,6 +11,7 @@ from decimal import Decimal
 from rest_framework.test import APITestCase
 
 from accounts.models import User
+from audit.models import AuditLog
 from core.dates import today
 from operations.models import Expense
 from properties.models import Building, Room
@@ -168,3 +169,24 @@ class WorkflowTests(APITestCase):
         self.assertEqual(self.room.status, "AVAILABLE")
         self.assertFalse(RentCharge.objects.filter(agreement_id=ag_id, due_date__gt=today() + timedelta(days=1)).exists())
         self.assertEqual(res.data["deposit_refund"], Decimal("3000"))  # nothing owed → full deposit back
+
+    # ---- bulk reminders -----------------------------------------------------------
+    def test_bulk_reminders_skip_paid_up_and_log_each(self):
+        owing = self.onboard(self.room, start=today() - timedelta(days=75)).data["id"]
+        paid_up = self.onboard(self.room2, pay=Decimal("5000")).data["id"]
+        res = self.client.post("/api/agreements/remind-bulk/", {"agreements": [owing, paid_up]}, format="json")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual([r["agreement"] for r in res.data["sent"]], [owing])
+        self.assertTrue(res.data["sent"][0]["whatsapp_url"].startswith("https://wa.me/971500000001?text="))
+        self.assertEqual([r["agreement"] for r in res.data["skipped"]], [paid_up])
+        self.assertEqual(AuditLog.objects.filter(action="REMINDER_SENT", entity_id=str(owing)).count(), 1)
+
+    def test_bulk_reminders_refuse_other_buildings_and_log_nothing(self):
+        mine = self.onboard(self.room, start=today() - timedelta(days=75)).data["id"]
+        self.client.force_authenticate(self.owner)
+        foreign = self.onboard(self.foreign_room, start=today() - timedelta(days=75)).data["id"]
+        self.client.force_authenticate(self.mgr)
+        res = self.client.post("/api/agreements/remind-bulk/", {"agreements": [mine, foreign]}, format="json")
+        self.assertEqual(res.status_code, 403)
+        self.assertFalse(AuditLog.objects.filter(action="REMINDER_SENT").exists())
+        self.assertEqual(self.client.post("/api/agreements/remind-bulk/", {"agreements": []}, format="json").status_code, 400)

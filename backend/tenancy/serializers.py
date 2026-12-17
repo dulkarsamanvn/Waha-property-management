@@ -103,3 +103,7 @@ class RenewSerializer(serializers.Serializer):
 
 class CheckoutSerializer(serializers.Serializer):
     checkout_date = serializers.DateField()
+
+
+class BulkReminderSerializer(serializers.Serializer):
+    agreements = serializers.ListField(child=serializers.IntegerField(min_value=1), min_length=1, max_length=100)

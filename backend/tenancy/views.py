@@ -2,10 +2,12 @@ from datetime import timedelta
 from urllib.parse import quote
 
 import django_filters
+from django.db import transaction
 from django.db.models import Exists, Max, OuterRef, Q, Subquery
 from django.shortcuts import get_object_or_404
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -20,6 +22,7 @@ from . import services
 from .models import Agreement, Payment, Tenant
 from .serializers import (
     AgreementSerializer,
+    BulkReminderSerializer,
     CheckoutSerializer,
     OnboardingSerializer,
     OverdueSerializer,
@@ -100,6 +103,7 @@ class AgreementViewSet(BuildingScopedMixin, viewsets.ReadOnlyModelViewSet):
     POST /api/agreements/{id}/renew/      {end_date, rent_amount?, frequency?, deposit?}
     POST /api/agreements/{id}/checkout/   {checkout_date}
     POST /api/agreements/{id}/remind/     logs a reminder, returns a WhatsApp link
+    POST /api/agreements/remind-bulk/     {agreements: [ids]} reminders for many tenants at once
     """
 
     building_lookup = "room__building"
@@ -143,13 +147,52 @@ class AgreementViewSet(BuildingScopedMixin, viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=["post"])
     def remind(self, request, pk=None):
         ag = self.get_object()
-        balance = max(ag.balance, 0)
-        text = (f"Dear {ag.tenant.full_name}, this is a reminder from Waha Residences that AED {balance:,.2f} "
-                f"is due for room {ag.room.number}, {ag.room.building.name}. Thank you.")
-        phone = "".join(ch for ch in ag.tenant.phone if ch.isdigit())
+        item = _reminder(ag)
         log_action(request.user, "REMINDER_SENT", "Agreement", ag.pk, building=ag.room.building,
-                   tenant=ag.tenant.full_name, balance=str(balance))
-        return Response({"whatsapp_url": f"https://wa.me/{phone}?text={quote(text)}", "message": text})
+                   tenant=ag.tenant.full_name, balance=str(item["balance"]))
+        return Response({"whatsapp_url": item["whatsapp_url"], "message": item["message"]})
+
+    @action(detail=False, methods=["post"], url_path="remind-bulk")
+    def remind_bulk(self, request):
+        """
+        POST /api/agreements/remind-bulk/  {"agreements": [ids]}
+        Every id must be in the user's buildings (else 403, nothing is logged).
+        Tenants with nothing owed are skipped. Returns one WhatsApp link per reminder.
+        """
+        s = BulkReminderSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        ids = set(s.validated_data["agreements"])
+        agreements = list(self.get_queryset().filter(pk__in=ids))
+        if len(agreements) != len(ids):
+            # scoped queryset hides other managers' agreements: tell apart "no access" from "no such id"
+            if Agreement.objects.filter(pk__in=ids).count() != len(agreements):
+                raise PermissionDenied("You do not have access to one or more of these agreements.")
+            raise ValidationError({"agreements": "One or more agreements do not exist."})
+
+        sent, skipped = [], []
+        with transaction.atomic():
+            for ag in sorted(agreements, key=lambda a: -a.balance):
+                if ag.balance <= 0:
+                    skipped.append({"agreement": ag.pk, "tenant": ag.tenant.full_name, "reason": "Nothing owed"})
+                    continue
+                item = _reminder(ag)
+                log_action(request.user, "REMINDER_SENT", "Agreement", ag.pk, building=ag.room.building,
+                           tenant=ag.tenant.full_name, balance=str(item["balance"]), bulk=True)
+                sent.append(item)
+        return Response({"sent": sent, "skipped": skipped})
+
+
+def _reminder(ag):
+    """WhatsApp reminder text and link for one agreement (ag must carry the balance annotation)."""
+    balance = max(ag.balance, 0)
+    text = (f"Dear {ag.tenant.full_name}, this is a reminder from Waha Residences that AED {balance:,.2f} "
+            f"is due for room {ag.room.number}, {ag.room.building.name}. Thank you.")
+    phone = "".join(ch for ch in ag.tenant.phone if ch.isdigit())
+    return {
+        "agreement": ag.pk, "tenant": ag.tenant.full_name, "phone": ag.tenant.phone,
+        "building_code": ag.room.building.code, "room_number": ag.room.number, "balance": balance,
+        "message": text, "whatsapp_url": f"https://wa.me/{phone}?text={quote(text)}",
+    }
 
 
 # ----------------------------------------------------------------------- payments

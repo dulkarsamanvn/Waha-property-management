@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Loader2, MessageCircle } from 'lucide-react'
+import { Check, Copy, ExternalLink, Loader2, MessageCircle } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useForm, type FieldValues, type Path, type UseFormReturn } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -214,6 +214,105 @@ export function ReminderButton({ agreementId, size = 'sm' }: { agreementId: numb
     <Button variant="outline" size={size} onClick={() => send(agreementId)}>
       <MessageCircle /> Remind
     </Button>
+  )
+}
+
+// ------------------------------------------------------------- bulk reminders
+interface BulkReminderResult {
+  sent: { agreement: number; tenant: string; phone: string; building_code: string; room_number: string; balance: number;
+    message: string; whatsapp_url: string }[]
+  skipped: { agreement: number; tenant: string; reason: string }[]
+}
+
+/**
+ * Step 1 confirms; step 2 (after the API has logged every reminder) lists one WhatsApp link per tenant.
+ * Browsers block opening many tabs at once, so each is opened with a click.
+ * In production these would go out automatically through the WhatsApp Business API.
+ */
+export function BulkReminderDialog({ open, onOpenChange, agreementIds, onDone }: {
+  open: boolean
+  onOpenChange: (o: boolean) => void
+  agreementIds: number[]
+  onDone: () => void
+}) {
+  const [result, setResult] = useState<BulkReminderResult | null>(null)
+  const [opened, setOpened] = useState<Set<number>>(new Set())
+  useEffect(() => { if (open) { setResult(null); setOpened(new Set()) } }, [open])
+  const write = useWrite<{ agreements: number[] }, BulkReminderResult>('post', '/agreements/remind-bulk/', {
+    success: (r) => `${r.sent.length} reminder${r.sent.length === 1 ? '' : 's'} prepared and logged`,
+    onSuccess: (r) => { setResult(r); onDone() },
+  })
+
+  const openOne = (r: BulkReminderResult['sent'][number]) => {
+    window.open(r.whatsapp_url, '_blank', 'noopener')
+    setOpened((o) => new Set(o).add(r.agreement))
+  }
+  const copyAll = async () => {
+    if (!result) return
+    const text = result.sent.map((r) => `${r.tenant} (${r.phone})\n${r.message}`).join('\n\n')
+    try {
+      await navigator.clipboard.writeText(text)
+      toast.success('All messages copied')
+    } catch {
+      toast.error('Could not copy to the clipboard')
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle className="text-foreground">
+            {result ? 'Reminders ready' : `Send reminders to ${agreementIds.length} tenant${agreementIds.length === 1 ? '' : 's'}`}
+          </DialogTitle>
+          <DialogDescription>
+            {result
+              ? 'Each reminder is logged in the activity log. Open each one in WhatsApp to send it.'
+              : 'A WhatsApp message with the amount due is prepared for each selected tenant and logged. Tenants who no longer owe anything are skipped.'}
+          </DialogDescription>
+        </DialogHeader>
+
+        {result && (
+          <div className="max-h-[55vh] space-y-3 overflow-y-auto">
+            <ul className="divide-y rounded-lg border">
+              {result.sent.map((r) => (
+                <li key={r.agreement} className="flex items-center gap-3 px-3 py-2.5 text-sm">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium text-foreground">{r.tenant}</p>
+                    <p className="text-xs text-muted-foreground">{r.building_code} · {r.room_number} · {r.phone}</p>
+                  </div>
+                  <span className="font-semibold tabular-nums text-maintenance">{money(r.balance)}</span>
+                  <Button size="sm" variant={opened.has(r.agreement) ? 'outline' : 'default'} onClick={() => openOne(r)}>
+                    {opened.has(r.agreement) ? <><Check /> Opened</> : <><ExternalLink /> WhatsApp</>}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            {result.skipped.length > 0 && (
+              <p className="text-xs text-muted-foreground">
+                Skipped {result.skipped.length}: {result.skipped.map((r) => `${r.tenant} (${r.reason.toLowerCase()})`).join(', ')}
+              </p>
+            )}
+          </div>
+        )}
+
+        <DialogFooter>
+          {result ? (
+            <>
+              {result.sent.length > 0 && <Button variant="outline" onClick={copyAll}><Copy /> Copy all messages</Button>}
+              <Button onClick={() => onOpenChange(false)}>Done</Button>
+            </>
+          ) : (
+            <>
+              <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+              <Button disabled={write.isPending || agreementIds.length === 0} onClick={() => write.mutate({ agreements: agreementIds })}>
+                {write.isPending ? <Loader2 className="animate-spin" /> : <MessageCircle />} Prepare reminders
+              </Button>
+            </>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
