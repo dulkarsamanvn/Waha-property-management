@@ -1,0 +1,20 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+backend/staticfiles/
+db.sqlite3
+
+# Env files (keep the .example ones)
+.env
+!.env.example
+
+# Node
+node_modules/
+frontend/dist/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
